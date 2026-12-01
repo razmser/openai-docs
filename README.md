@@ -2,7 +2,7 @@
 
 Markdown mirror of [OpenAI's documentation](https://developers.openai.com/api/reference/overview).
 
-Contains **516 pages**, discovered from the [page index](https://developers.openai.com/api/reference/index.md) and [supplementary index](https://developers.openai.com/api/reference/llms.txt).
+Contains **534 pages**, discovered from the [page index](https://developers.openai.com/api/reference/index.md) and [supplementary index](https://developers.openai.com/api/reference/llms.txt).
 
 Links to mirrored pages point to local files; external links and images remain online. Code examples and OpenAPI blocks are preserved.
 
@@ -57,6 +57,15 @@ Generated files are replaced by the next successful sync. Original content belon
 - [Users](api-reference/admin/organization/groups/users/index.md)
 - [List group users](api-reference/admin/organization/groups/users/list.md)
 - [Retrieve group user](api-reference/admin/organization/groups/users/retrieve.md)
+- [Create a health alert rule](api-reference/admin/organization/health/alert_rules/create.md)
+- [Delete a health alert rule](api-reference/admin/organization/health/alert_rules/delete.md)
+- [Alert Rules](api-reference/admin/organization/health/alert_rules/index.md)
+- [List health alert rules](api-reference/admin/organization/health/alert_rules/list.md)
+- [Retrieve a health alert rule](api-reference/admin/organization/health/alert_rules/retrieve.md)
+- [Update a health alert rule](api-reference/admin/organization/health/alert_rules/update.md)
+- [Alerts](api-reference/admin/organization/health/alerts/index.md)
+- [Retrieve a health alert](api-reference/admin/organization/health/alerts/retrieve.md)
+- [Health](api-reference/admin/organization/health/index.md)
 - [Organization](api-reference/admin/organization/index.md)
 - [Create invite](api-reference/admin/organization/invites/create.md)
 - [Delete invite](api-reference/admin/organization/invites/delete.md)
@@ -87,6 +96,15 @@ Generated files are replaced by the next successful sync. Original content belon
 - [Roles](api-reference/admin/organization/projects/groups/roles/index.md)
 - [List project group role assignments](api-reference/admin/organization/projects/groups/roles/list.md)
 - [Retrieve project group role](api-reference/admin/organization/projects/groups/roles/retrieve.md)
+- [Create a project health alert rule](api-reference/admin/organization/projects/health/alert_rules/create.md)
+- [Delete a project health alert rule](api-reference/admin/organization/projects/health/alert_rules/delete.md)
+- [Alert Rules](api-reference/admin/organization/projects/health/alert_rules/index.md)
+- [List project health alert rules](api-reference/admin/organization/projects/health/alert_rules/list.md)
+- [Retrieve a project health alert rule](api-reference/admin/organization/projects/health/alert_rules/retrieve.md)
+- [Update a project health alert rule](api-reference/admin/organization/projects/health/alert_rules/update.md)
+- [Alerts](api-reference/admin/organization/projects/health/alerts/index.md)
+- [Retrieve a project health alert](api-reference/admin/organization/projects/health/alerts/retrieve.md)
+- [Health](api-reference/admin/organization/projects/health/index.md)
 - [Hosted Tool Permissions](api-reference/admin/organization/projects/hosted_tool_permissions/index.md)
 - [Retrieve project hosted tool permissions](api-reference/admin/organization/projects/hosted_tool_permissions/retrieve.md)
 - [Modify project hosted tool permissions](api-reference/admin/organization/projects/hosted_tool_permissions/update.md)
