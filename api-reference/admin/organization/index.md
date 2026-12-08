@@ -6143,7 +6143,7 @@ curl -X POST https://api.openai.com/v1/organization/external_storage \
   "provider": {
     "type": "custom_endpoint",
     "endpoint_url": "https://storage.example.com",
-    "signing_secret": "whsec_ZXhhbXBsZS1vbmx5LW5vdC1hLXNpZ25pbmcta2V5ISE=",
+    "signing_secret": "whsec_...ISE=",
     "signing_secret_hint": "whsec_...ISE="
   },
   "geography": "US",
@@ -10034,6 +10034,8 @@ curl https://api.openai.com/v1/organization/health/alerts/alertnotif_11111111111
 **post** `/organization/invites`
 
 Create an invite for a user to the organization. The invite must be accepted by the user before they have access to the organization.
+
+Admin API keys currently cannot create invites with `role=owner`, even if the key has all permissions and was created by an organization owner. To invite an organization owner, use the [Members page](https://platform.openai.com/settings/organization/team) while signed in as an organization owner.
 
 ### Body Parameters
 
