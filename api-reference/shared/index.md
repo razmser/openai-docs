@@ -4,15 +4,17 @@
 
 ### All Models
 
-- `AllModels = string or "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more or "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+- `AllModels = string or "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more or "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
   - `string`
 
-  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more`
+  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more`
 
     - `"gpt-6-astra"`
 
     - `"gpt-6.2-astra"`
+
+    - `"gpt-6.3-astra"`
 
     - `"gpt-6.1-sol"`
 
@@ -194,7 +196,7 @@
 
     - `"gpt-3.5-turbo-16k-0613"`
 
-  - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+  - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
     - `"o1-pro"`
 
@@ -249,6 +251,12 @@
     - `"gpt-6.2-astra-healthcare"`
 
     - `"gpt-6.2-sol-healthcare"`
+
+    - `"gpt-6.3-astra-healthcare"`
+
+    - `"gpt-6.1-terra-healthcare"`
+
+    - `"gpt-6-luna-healthcare"`
 
 ### Comparison Filter
 
@@ -627,7 +635,7 @@
 
 ### Reasoning
 
-- `Reasoning object { context, effort, generate_summary, 2 more }`
+- `Reasoning object { context, effort, experimental, 3 more }`
 
   Configuration options for
   [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
@@ -671,6 +679,20 @@
     - `"xhigh"`
 
     - `"max"`
+
+  - `experimental: optional object { persistent }`
+
+    Experimental reasoning capabilities.
+
+    - `persistent: optional object { deadline }`
+
+      To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+      - `deadline: "24h"`
+
+        Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+        - `"24h"`
 
   - `generate_summary: optional "auto" or "concise" or "detailed" or null`
 
@@ -843,15 +865,17 @@
 
 ### Responses Model
 
-- `ResponsesModel = string or "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more or "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+- `ResponsesModel = string or "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more or "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
   - `string`
 
-  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more`
+  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more`
 
     - `"gpt-6-astra"`
 
     - `"gpt-6.2-astra"`
+
+    - `"gpt-6.3-astra"`
 
     - `"gpt-6.1-sol"`
 
@@ -1033,7 +1057,7 @@
 
     - `"gpt-3.5-turbo-16k-0613"`
 
-  - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+  - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
     - `"o1-pro"`
 
@@ -1088,3 +1112,9 @@
     - `"gpt-6.2-astra-healthcare"`
 
     - `"gpt-6.2-sol-healthcare"`
+
+    - `"gpt-6.3-astra-healthcare"`
+
+    - `"gpt-6.1-terra-healthcare"`
+
+    - `"gpt-6-luna-healthcare"`

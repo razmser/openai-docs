@@ -2,7 +2,7 @@
 
 Markdown mirror of [OpenAI's documentation](https://developers.openai.com/api/reference/overview).
 
-Contains **565 pages**, discovered from the [page index](https://developers.openai.com/api/reference/index.md) and [supplementary index](https://developers.openai.com/api/reference/llms.txt).
+Contains **571 pages**, discovered from the [page index](https://developers.openai.com/api/reference/index.md) and [supplementary index](https://developers.openai.com/api/reference/llms.txt).
 
 Links to mirrored pages point to local files; external links and images remain online. Code examples and OpenAPI blocks are preserved.
 
@@ -150,6 +150,9 @@ Generated files are replaced by the next successful sync. Original content belon
 - [Spend Limit](api-reference/admin/organization/projects/spend_limit/index.md)
 - [Get project spend limit](api-reference/admin/organization/projects/spend_limit/retrieve.md)
 - [Update project spend limit](api-reference/admin/organization/projects/spend_limit/update.md)
+- [Text Watermarking](api-reference/admin/organization/projects/text_watermarking/index.md)
+- [Get project text watermarking settings](api-reference/admin/organization/projects/text_watermarking/retrieve.md)
+- [Update project text watermarking settings](api-reference/admin/organization/projects/text_watermarking/update.md)
 - [Modify project](api-reference/admin/organization/projects/update.md)
 - [Create project user](api-reference/admin/organization/projects/users/create.md)
 - [Delete project user](api-reference/admin/organization/projects/users/delete.md)
@@ -182,6 +185,9 @@ Generated files are replaced by the next successful sync. Original content belon
 - [Spend Limit](api-reference/admin/organization/spend_limit/index.md)
 - [Get organization spend limit](api-reference/admin/organization/spend_limit/retrieve.md)
 - [Update organization spend limit](api-reference/admin/organization/spend_limit/update.md)
+- [Text Watermarking](api-reference/admin/organization/text_watermarking/index.md)
+- [Get organization text watermarking settings](api-reference/admin/organization/text_watermarking/retrieve.md)
+- [Update organization text watermarking settings](api-reference/admin/organization/text_watermarking/update.md)
 - [Update organization](api-reference/admin/organization/update.md)
 - [Update api key settings](api-reference/admin/organization/update_api_key_settings.md)
 - [Update service tier settings](api-reference/admin/organization/update_service_tier_settings.md)

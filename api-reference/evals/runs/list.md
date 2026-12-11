@@ -204,7 +204,7 @@ Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026
 
               - `content: string or ResponseInputMessageContentList`
 
-                Text, image, or audio input to the model, used to generate a response.
+                Text, image, or file input to the model, used to generate a response.
                 Can also contain previous assistant responses.
 
                 - `TextInput = string`
@@ -1019,7 +1019,7 @@ Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026
               model will not generate JSON without a system or user message instructing it
               to do so.
 
-        - `tools: optional array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: optional array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 14 more`
 
           An array of tools the model may call while generating a response. You
           can specify which tool to use by setting the `tool_choice` parameter.
@@ -1247,7 +1247,7 @@ Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -1274,6 +1274,30 @@ Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -1585,6 +1609,14 @@ Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026
               - `"direct"`
 
               - `"programmatic"`
+
+          - `Clock object { type }`
+
+            - `type: "clock" (default: "clock")`
+
+              The tool type. Always `clock`.
+
+              - `"clock"`
 
           - `ProgrammaticToolCalling object { type }`
 
@@ -2214,6 +2246,8 @@ Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -2273,6 +2307,27 @@ Deprecated. OpenAI scheduled the shutdown of the Evals API for November 30, 2026
               - `"direct"`
 
               - `"programmatic"`
+
+          - `VideoRead object { execution, type }`
+
+            Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+            Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+            For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+            The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+
+            - `execution: "client" or "server"`
+
+              Where to read the video source.
+
+              - `"client"`
+
+              - `"server"`
+
+            - `type: "video_read" (default: "video_read")`
+
+              The tool type. Always `video_read`.
+
+              - `"video_read"`
 
         - `top_p: optional number (default: 1)`
 

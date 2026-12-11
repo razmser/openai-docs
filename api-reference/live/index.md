@@ -4540,7 +4540,7 @@ jq -n '{
 
     Add an input item to the Live session’s Responses backend. Requires Responses delegation; use `response.create` to request a response.
 
-    - `item: EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+    - `item: EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
       An input item to append to the Responses backend conversation, such as a user message or a function tool result.
 
@@ -4554,7 +4554,7 @@ jq -n '{
 
         - `content: string or ResponseInputMessageContentList`
 
-          Text, image, or audio input to the model, used to generate a response.
+          Text, image, or file input to the model, used to generate a response.
           Can also contain previous assistant responses.
 
           - `TextInput = string`
@@ -5383,7 +5383,7 @@ jq -n '{
 
           - `"incomplete"`
 
-      - `WebSearchCall object { id, status, type, action }`
+      - `WebSearchCall object { id, status, type, 2 more }`
 
         The results of a web search tool call. See the
         [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -5486,6 +5486,74 @@ jq -n '{
               The URL of the page searched for the pattern, when available.
 
               `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
       - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -6028,7 +6096,7 @@ jq -n '{
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -6055,6 +6123,30 @@ jq -n '{
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -6997,6 +7089,8 @@ jq -n '{
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -7099,7 +7193,7 @@ jq -n '{
 
           - `"developer"`
 
-        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: array of ReplayTool`
 
           A list of additional tools made available at this item.
 
@@ -7247,7 +7341,7 @@ jq -n '{
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -7274,6 +7368,30 @@ jq -n '{
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -8012,6 +8130,8 @@ jq -n '{
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -8097,9 +8217,9 @@ jq -n '{
 
           The unique ID of the configuration update item.
 
-        - `reasoning: optional object { effort }`
+        - `reasoning: optional object { effort, experimental }`
 
-          Updates to reasoning configuration. Only effort is supported.
+          Update the reasoning settings.
 
           - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -8119,6 +8239,18 @@ jq -n '{
             - `"xhigh"`
 
             - `"max"`
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
 
         - `text: optional object { format }`
 
@@ -8239,6 +8371,68 @@ jq -n '{
           - `"completed"`
 
           - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
 
       - `Compaction object { encrypted_content, type, id }`
 
@@ -15911,7 +16105,7 @@ jq -n '{
 
   Add an input item to the Live session’s Responses backend. Requires Responses delegation; use `response.create` to request a response.
 
-  - `item: EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+  - `item: EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
     An input item to append to the Responses backend conversation, such as a user message or a function tool result.
 
@@ -15925,7 +16119,7 @@ jq -n '{
 
       - `content: string or ResponseInputMessageContentList`
 
-        Text, image, or audio input to the model, used to generate a response.
+        Text, image, or file input to the model, used to generate a response.
         Can also contain previous assistant responses.
 
         - `TextInput = string`
@@ -16754,7 +16948,7 @@ jq -n '{
 
         - `"incomplete"`
 
-    - `WebSearchCall object { id, status, type, action }`
+    - `WebSearchCall object { id, status, type, 2 more }`
 
       The results of a web search tool call. See the
       [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -16857,6 +17051,74 @@ jq -n '{
             The URL of the page searched for the pattern, when available.
 
             `format: uri`
+
+      - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+        - `TextResult object { type, snippet, title, url }`
+
+          - `type: "text_result" (default: "text_result")`
+
+            - `"text_result"`
+
+          - `snippet: optional string`
+
+            The snippet of the webpage result.
+
+          - `title: optional string`
+
+            The title of the webpage result.
+
+          - `url: optional string`
+
+            The URL of the webpage result.
+
+            `format: uri`
+
+        - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+          - `caption: string or null`
+
+            An optional caption describing the image result.
+
+          - `image_url: string`
+
+            The canonical image URL for the result.
+
+            `format: uri`
+
+          - `source_website_url: string`
+
+            The source website that published the image.
+
+            `format: uri`
+
+          - `thumbnail_url: string or null`
+
+            An optional thumbnail URL for the image result.
+
+            `format: uri`
+
+          - `type: "image_result" (default: "image_result")`
+
+            The result type. Always `image_result`.
+
+            - `"image_result"`
+
+          - `image_height: optional integer`
+
+            Indexed original image height in pixels, when available. May differ from the current asset.
+
+          - `image_width: optional integer`
+
+            Indexed original image width in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_height: optional integer`
+
+            Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_width: optional integer`
+
+            Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
     - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -17399,7 +17661,7 @@ jq -n '{
 
             - `"computer_use_preview"`
 
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -17426,6 +17688,30 @@ jq -n '{
               Subdomains of the provided domains are allowed as well.
 
               Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+          - `image_settings: optional object { caption, max_results }`
+
+            Image settings applied to web search.
+
+            - `caption: optional boolean or null`
+
+              Whether to include captions for image results.
+
+            - `max_results: optional integer or null`
+
+              The maximum number of image results to return.
+
+              `minimum: 1`
+
+          - `search_content_types: optional array of "text" or "image"`
+
+            The content types to include in web search results.
+
+            `minItems: 1`
+
+            - `"text"`
+
+            - `"image"`
 
           - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -18368,6 +18654,8 @@ jq -n '{
 
           - `search_content_types: optional array of "text" or "image"`
 
+            Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
             - `"text"`
 
             - `"image"`
@@ -18470,7 +18758,7 @@ jq -n '{
 
         - `"developer"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         A list of additional tools made available at this item.
 
@@ -18618,7 +18906,7 @@ jq -n '{
 
             - `"computer_use_preview"`
 
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -18645,6 +18933,30 @@ jq -n '{
               Subdomains of the provided domains are allowed as well.
 
               Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+          - `image_settings: optional object { caption, max_results }`
+
+            Image settings applied to web search.
+
+            - `caption: optional boolean or null`
+
+              Whether to include captions for image results.
+
+            - `max_results: optional integer or null`
+
+              The maximum number of image results to return.
+
+              `minimum: 1`
+
+          - `search_content_types: optional array of "text" or "image"`
+
+            The content types to include in web search results.
+
+            `minItems: 1`
+
+            - `"text"`
+
+            - `"image"`
 
           - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -19383,6 +19695,8 @@ jq -n '{
 
           - `search_content_types: optional array of "text" or "image"`
 
+            Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
             - `"text"`
 
             - `"image"`
@@ -19468,9 +19782,9 @@ jq -n '{
 
         The unique ID of the configuration update item.
 
-      - `reasoning: optional object { effort }`
+      - `reasoning: optional object { effort, experimental }`
 
-        Updates to reasoning configuration. Only effort is supported.
+        Update the reasoning settings.
 
         - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -19490,6 +19804,18 @@ jq -n '{
           - `"xhigh"`
 
           - `"max"`
+
+        - `experimental: optional object { persistent }`
+
+          - `persistent: optional object { deadline }`
+
+            To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+            - `deadline: "24h"`
+
+              Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+              - `"24h"`
 
       - `text: optional object { format }`
 
@@ -19610,6 +19936,68 @@ jq -n '{
         - `"completed"`
 
         - `"incomplete"`
+
+    - `ReasoningDeadline object { id, deadline, reason, type }`
+
+      - `id: string`
+
+      - `deadline: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: (Z|[+]00:00)$`
+
+      - `reason: "activated" or "turn_start" or "updated"`
+
+        - `"activated"`
+
+        - `"turn_start"`
+
+        - `"updated"`
+
+      - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+        - `"reasoning_deadline"`
+
+    - `CurrentTimeReminder object { id, current_time, type }`
+
+      - `id: string`
+
+      - `current_time: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: (Z|[+]00:00)$`
+
+      - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+        - `"current_time_reminder"`
+
+    - `ClockCall object { id, call_id, type }`
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `type: "clock_call" (default: "clock_call")`
+
+        - `"clock_call"`
+
+    - `ClockCallOutput object { id, call_id, output, type }`
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `output: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: (Z|[+]00:00)$`
+
+      - `type: "clock_call_output" (default: "clock_call_output")`
+
+        - `"clock_call_output"`
 
     - `Compaction object { encrypted_content, type, id }`
 
@@ -37196,7 +37584,7 @@ Use Bearer Auth (header Authorization).
 
     Add an input item to the Live session’s Responses backend. Requires Responses delegation; use `response.create` to request a response.
 
-    - `item: EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+    - `item: EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
       An input item to append to the Responses backend conversation, such as a user message or a function tool result.
 
@@ -37210,7 +37598,7 @@ Use Bearer Auth (header Authorization).
 
         - `content: string or ResponseInputMessageContentList`
 
-          Text, image, or audio input to the model, used to generate a response.
+          Text, image, or file input to the model, used to generate a response.
           Can also contain previous assistant responses.
 
           - `TextInput = string`
@@ -38039,7 +38427,7 @@ Use Bearer Auth (header Authorization).
 
           - `"incomplete"`
 
-      - `WebSearchCall object { id, status, type, action }`
+      - `WebSearchCall object { id, status, type, 2 more }`
 
         The results of a web search tool call. See the
         [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -38142,6 +38530,74 @@ Use Bearer Auth (header Authorization).
               The URL of the page searched for the pattern, when available.
 
               `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
       - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -38684,7 +39140,7 @@ Use Bearer Auth (header Authorization).
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -38711,6 +39167,30 @@ Use Bearer Auth (header Authorization).
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -39653,6 +40133,8 @@ Use Bearer Auth (header Authorization).
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -39755,7 +40237,7 @@ Use Bearer Auth (header Authorization).
 
           - `"developer"`
 
-        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: array of ReplayTool`
 
           A list of additional tools made available at this item.
 
@@ -39903,7 +40385,7 @@ Use Bearer Auth (header Authorization).
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -39930,6 +40412,30 @@ Use Bearer Auth (header Authorization).
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -40668,6 +41174,8 @@ Use Bearer Auth (header Authorization).
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -40753,9 +41261,9 @@ Use Bearer Auth (header Authorization).
 
           The unique ID of the configuration update item.
 
-        - `reasoning: optional object { effort }`
+        - `reasoning: optional object { effort, experimental }`
 
-          Updates to reasoning configuration. Only effort is supported.
+          Update the reasoning settings.
 
           - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -40775,6 +41283,18 @@ Use Bearer Auth (header Authorization).
             - `"xhigh"`
 
             - `"max"`
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
 
         - `text: optional object { format }`
 
@@ -40895,6 +41415,68 @@ Use Bearer Auth (header Authorization).
           - `"completed"`
 
           - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
 
       - `Compaction object { encrypted_content, type, id }`
 
@@ -48591,7 +49173,7 @@ Use Bearer Auth (header Authorization).
 
     Add an input item to the Live session’s Responses backend. Requires Responses delegation; use `response.create` to request a response.
 
-    - `item: EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+    - `item: EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
       An input item to append to the Responses backend conversation, such as a user message or a function tool result.
 
@@ -48605,7 +49187,7 @@ Use Bearer Auth (header Authorization).
 
         - `content: string or ResponseInputMessageContentList`
 
-          Text, image, or audio input to the model, used to generate a response.
+          Text, image, or file input to the model, used to generate a response.
           Can also contain previous assistant responses.
 
           - `TextInput = string`
@@ -49434,7 +50016,7 @@ Use Bearer Auth (header Authorization).
 
           - `"incomplete"`
 
-      - `WebSearchCall object { id, status, type, action }`
+      - `WebSearchCall object { id, status, type, 2 more }`
 
         The results of a web search tool call. See the
         [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -49537,6 +50119,74 @@ Use Bearer Auth (header Authorization).
               The URL of the page searched for the pattern, when available.
 
               `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
       - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -50079,7 +50729,7 @@ Use Bearer Auth (header Authorization).
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -50106,6 +50756,30 @@ Use Bearer Auth (header Authorization).
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -51048,6 +51722,8 @@ Use Bearer Auth (header Authorization).
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -51150,7 +51826,7 @@ Use Bearer Auth (header Authorization).
 
           - `"developer"`
 
-        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: array of ReplayTool`
 
           A list of additional tools made available at this item.
 
@@ -51298,7 +51974,7 @@ Use Bearer Auth (header Authorization).
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -51325,6 +52001,30 @@ Use Bearer Auth (header Authorization).
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -52063,6 +52763,8 @@ Use Bearer Auth (header Authorization).
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -52148,9 +52850,9 @@ Use Bearer Auth (header Authorization).
 
           The unique ID of the configuration update item.
 
-        - `reasoning: optional object { effort }`
+        - `reasoning: optional object { effort, experimental }`
 
-          Updates to reasoning configuration. Only effort is supported.
+          Update the reasoning settings.
 
           - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -52170,6 +52872,18 @@ Use Bearer Auth (header Authorization).
             - `"xhigh"`
 
             - `"max"`
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
 
         - `text: optional object { format }`
 
@@ -52290,6 +53004,68 @@ Use Bearer Auth (header Authorization).
           - `"completed"`
 
           - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
 
       - `Compaction object { encrypted_content, type, id }`
 

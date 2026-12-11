@@ -16,7 +16,11 @@ Events sent by the client over a Responses API WebSocket connection.
 
 Client event for creating a response over a persistent WebSocket connection.
 This payload uses the same top-level fields as `POST /v1/responses`, plus
-WebSocket-only envelope metadata.
+WebSocket-only envelope metadata and content buffer references in user messages.
+A referenced buffer must belong to this connection and lane. The server consumes
+it once when accepting the request; no separate commit event is needed.
+Do not automatically resend a request after an error or connection loss when
+acceptance is uncertain.
 
 Notes:
 - `stream` is implicit over WebSocket and should not be sent.
@@ -153,27 +157,14 @@ Schema name: `ResponsesClientEventResponseCreate`
 
   - `"message.output_text.logprobs"`
 
-- `input: optional string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+- `input: optional string or ResponseInput or array of ResponseWebsocketInputItem`
 
-  Text, image, or file inputs to the model, used to generate a response.
-
-  Learn more:
-
-  - [Text inputs and outputs](https://developers.openai.com/api/docs/guides/text)
-  - [Image inputs](https://developers.openai.com/api/docs/guides/images-vision)
-  - [File inputs](https://developers.openai.com/api/docs/guides/file-inputs)
-  - [Conversation state](https://developers.openai.com/api/docs/guides/conversation-state)
-  - [Function calling](https://developers.openai.com/api/docs/guides/function-calling)
+  Input for a response over WebSocket. User messages may reference temporary
+  content buffers on this connection and lane.
 
   - `TextInput = string`
 
-    A text input to the model, equivalent to a text input with the
-    `user` role.
-
-  - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
-
-    A list of one or many input items to the model, containing
-    different content types.
+  - `ResponseInput = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
     - `EasyInputMessage object { content, role, phase, type }`
 
@@ -185,7 +176,7 @@ Schema name: `ResponsesClientEventResponseCreate`
 
       - `content: string or ResponseInputMessageContentList`
 
-        Text, image, or audio input to the model, used to generate a response.
+        Text, image, or file input to the model, used to generate a response.
         Can also contain previous assistant responses.
 
         - `TextInput = string`
@@ -1014,7 +1005,7 @@ Schema name: `ResponsesClientEventResponseCreate`
 
         - `"incomplete"`
 
-    - `WebSearchCall object { id, status, type, action }`
+    - `WebSearchCall object { id, status, type, 2 more }`
 
       The results of a web search tool call. See the
       [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -1117,6 +1108,74 @@ Schema name: `ResponsesClientEventResponseCreate`
             The URL of the page searched for the pattern, when available.
 
             `format: uri`
+
+      - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+        - `TextResult object { type, snippet, title, url }`
+
+          - `type: "text_result" (default: "text_result")`
+
+            - `"text_result"`
+
+          - `snippet: optional string`
+
+            The snippet of the webpage result.
+
+          - `title: optional string`
+
+            The title of the webpage result.
+
+          - `url: optional string`
+
+            The URL of the webpage result.
+
+            `format: uri`
+
+        - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+          - `caption: string or null`
+
+            An optional caption describing the image result.
+
+          - `image_url: string`
+
+            The canonical image URL for the result.
+
+            `format: uri`
+
+          - `source_website_url: string`
+
+            The source website that published the image.
+
+            `format: uri`
+
+          - `thumbnail_url: string or null`
+
+            An optional thumbnail URL for the image result.
+
+            `format: uri`
+
+          - `type: "image_result" (default: "image_result")`
+
+            The result type. Always `image_result`.
+
+            - `"image_result"`
+
+          - `image_height: optional integer`
+
+            Indexed original image height in pixels, when available. May differ from the current asset.
+
+          - `image_width: optional integer`
+
+            Indexed original image width in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_height: optional integer`
+
+            Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_width: optional integer`
+
+            Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
     - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -1659,7 +1718,7 @@ Schema name: `ResponsesClientEventResponseCreate`
 
             - `"computer_use_preview"`
 
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -1686,6 +1745,30 @@ Schema name: `ResponsesClientEventResponseCreate`
               Subdomains of the provided domains are allowed as well.
 
               Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+          - `image_settings: optional object { caption, max_results }`
+
+            Image settings applied to web search.
+
+            - `caption: optional boolean or null`
+
+              Whether to include captions for image results.
+
+            - `max_results: optional integer or null`
+
+              The maximum number of image results to return.
+
+              `minimum: 1`
+
+          - `search_content_types: optional array of "text" or "image"`
+
+            The content types to include in web search results.
+
+            `minItems: 1`
+
+            - `"text"`
+
+            - `"image"`
 
           - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -2628,6 +2711,8 @@ Schema name: `ResponsesClientEventResponseCreate`
 
           - `search_content_types: optional array of "text" or "image"`
 
+            Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
             - `"text"`
 
             - `"image"`
@@ -2730,7 +2815,7 @@ Schema name: `ResponsesClientEventResponseCreate`
 
         - `"developer"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         A list of additional tools made available at this item.
 
@@ -2878,7 +2963,7 @@ Schema name: `ResponsesClientEventResponseCreate`
 
             - `"computer_use_preview"`
 
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -2905,6 +2990,30 @@ Schema name: `ResponsesClientEventResponseCreate`
               Subdomains of the provided domains are allowed as well.
 
               Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+          - `image_settings: optional object { caption, max_results }`
+
+            Image settings applied to web search.
+
+            - `caption: optional boolean or null`
+
+              Whether to include captions for image results.
+
+            - `max_results: optional integer or null`
+
+              The maximum number of image results to return.
+
+              `minimum: 1`
+
+          - `search_content_types: optional array of "text" or "image"`
+
+            The content types to include in web search results.
+
+            `minItems: 1`
+
+            - `"text"`
+
+            - `"image"`
 
           - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -3643,6 +3752,8 @@ Schema name: `ResponsesClientEventResponseCreate`
 
           - `search_content_types: optional array of "text" or "image"`
 
+            Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
             - `"text"`
 
             - `"image"`
@@ -3728,9 +3839,9 @@ Schema name: `ResponsesClientEventResponseCreate`
 
         The unique ID of the configuration update item.
 
-      - `reasoning: optional object { effort }`
+      - `reasoning: optional object { effort, experimental }`
 
-        Updates to reasoning configuration. Only effort is supported.
+        Update the reasoning settings.
 
         - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -3750,6 +3861,18 @@ Schema name: `ResponsesClientEventResponseCreate`
           - `"xhigh"`
 
           - `"max"`
+
+        - `experimental: optional object { persistent }`
+
+          - `persistent: optional object { deadline }`
+
+            To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+            - `deadline: "24h"`
+
+              Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+              - `"24h"`
 
       - `text: optional object { format }`
 
@@ -3870,6 +3993,68 @@ Schema name: `ResponsesClientEventResponseCreate`
         - `"completed"`
 
         - `"incomplete"`
+
+    - `ReasoningDeadline object { id, deadline, reason, type }`
+
+      - `id: string`
+
+      - `deadline: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: (Z|[+]00:00)$`
+
+      - `reason: "activated" or "turn_start" or "updated"`
+
+        - `"activated"`
+
+        - `"turn_start"`
+
+        - `"updated"`
+
+      - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+        - `"reasoning_deadline"`
+
+    - `CurrentTimeReminder object { id, current_time, type }`
+
+      - `id: string`
+
+      - `current_time: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: (Z|[+]00:00)$`
+
+      - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+        - `"current_time_reminder"`
+
+    - `ClockCall object { id, call_id, type }`
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `type: "clock_call" (default: "clock_call")`
+
+        - `"clock_call"`
+
+    - `ClockCallOutput object { id, call_id, output, type }`
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `output: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: (Z|[+]00:00)$`
+
+      - `type: "clock_call_output" (default: "clock_call_output")`
+
+        - `"clock_call_output"`
 
     - `Compaction object { encrypted_content, type, id }`
 
@@ -4862,6 +5047,3205 @@ Schema name: `ResponsesClientEventResponseCreate`
 
         - `"program_output"`
 
+  - `WebSocketInputItemList = array of ResponseWebsocketInputItem`
+
+    - `EasyInputMessage or object { content, role, status, type }  or ResponseOutputMessage or 32 more`
+
+      - `EasyInputMessage object { content, role, phase, type }`
+
+        A message input to the model with a role indicating instruction following
+        hierarchy. Instructions given with the `developer` or `system` role take
+        precedence over instructions given with the `user` role. Messages with the
+        `assistant` role are presumed to have been generated by the model in previous
+        interactions.
+
+      - `Message object { content, role, status, type }`
+
+        A message input to the model with a role indicating instruction following
+        hierarchy. Instructions given with the `developer` or `system` role take
+        precedence over instructions given with the `user` role.
+
+        - `content: ResponseInputMessageContentList`
+
+          A list of one or many input items to the model, containing different content
+          types.
+
+        - `role: "user" or "system" or "developer"`
+
+          The role of the message input. One of `user`, `system`, or `developer`.
+
+          - `"user"`
+
+          - `"system"`
+
+          - `"developer"`
+
+        - `status: optional "in_progress" or "completed" or "incomplete"`
+
+          The status of item. One of `in_progress`, `completed`, or
+          `incomplete`. Populated when items are returned via API.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+        - `type: optional "message"`
+
+          The type of the message input. Always set to `message`.
+
+          - `"message"`
+
+      - `ResponseOutputMessage object { id, content, role, 3 more }`
+
+        An output message from the model.
+
+      - `FileSearchCall object { id, queries, status, 2 more }`
+
+        The results of a file search tool call. See the
+        [file search guide](https://developers.openai.com/api/docs/guides/tools-file-search) for more information.
+
+        - `id: string`
+
+          The unique ID of the file search tool call.
+
+        - `queries: array of string`
+
+          The queries used to search for files.
+
+        - `status: "in_progress" or "searching" or "completed" or 2 more`
+
+          The status of the file search tool call. One of `in_progress`,
+          `searching`, `incomplete` or `failed`,
+
+          - `"in_progress"`
+
+          - `"searching"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+          - `"failed"`
+
+        - `type: "file_search_call"`
+
+          The type of the file search tool call. Always `file_search_call`.
+
+          - `"file_search_call"`
+
+        - `results: optional array of object { attributes, file_id, filename, 2 more }  or null`
+
+          The results of the file search tool call.
+
+          - `attributes: optional map[string or number or boolean] or null`
+
+            Set of 16 key-value pairs that can be attached to an object. This can be
+            useful for storing additional information about the object in a structured
+            format, and querying for objects via API or the dashboard. Keys are strings
+            with a maximum length of 64 characters. Values are strings with a maximum
+            length of 512 characters, booleans, or numbers.
+
+            - `string`
+
+              `maxLength: 512`
+
+            - `number`
+
+            - `boolean`
+
+          - `file_id: optional string`
+
+            The unique ID of the file.
+
+          - `filename: optional string`
+
+            The name of the file.
+
+          - `score: optional number`
+
+            The relevance score of the file - a value between 0 and 1.
+
+            `format: float`
+
+          - `text: optional string`
+
+            The text that was retrieved from the file.
+
+      - `ComputerCall object { id, call_id, pending_safety_checks, 4 more }`
+
+        A tool call to a computer use tool. See the
+        [computer use guide](https://developers.openai.com/api/docs/guides/tools-computer-use) for more information.
+
+        - `id: string`
+
+          The unique ID of the computer call.
+
+        - `call_id: string`
+
+          An identifier used when responding to the tool call with output.
+
+        - `pending_safety_checks: array of object { id, code, message }`
+
+          The pending safety checks for the computer call.
+
+          - `id: string`
+
+            The ID of the pending safety check.
+
+          - `code: optional string or null`
+
+            The type of the pending safety check.
+
+          - `message: optional string or null`
+
+            Details about the pending safety check.
+
+        - `status: "in_progress" or "completed" or "incomplete"`
+
+          The status of the item. One of `in_progress`, `completed`, or
+          `incomplete`. Populated when items are returned via API.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+        - `type: "computer_call" (default: "computer_call")`
+
+          The type of the computer call. Always `computer_call`.
+
+          - `"computer_call"`
+
+        - `action: optional ComputerAction`
+
+          A click action.
+
+        - `actions: optional ComputerActionList`
+
+          Flattened batched actions for `computer_use`. Each action includes an
+          `type` discriminator and action-specific fields.
+
+      - `ComputerCallOutput object { call_id, output, type, 3 more }`
+
+        The output of a computer tool call.
+
+        - `call_id: string`
+
+          The ID of the computer tool call that produced the output.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `output: ResponseComputerToolCallOutputScreenshot`
+
+          A computer screenshot image used with the computer use tool.
+
+        - `type: "computer_call_output" (default: "computer_call_output")`
+
+          The type of the computer tool call output. Always `computer_call_output`.
+
+          - `"computer_call_output"`
+
+        - `id: optional string or null`
+
+          The ID of the computer tool call output.
+
+        - `acknowledged_safety_checks: optional array of object { id, code, message }  or null`
+
+          The safety checks reported by the API that have been acknowledged by the developer.
+
+          - `id: string`
+
+            The ID of the pending safety check.
+
+          - `code: optional string or null`
+
+            The type of the pending safety check.
+
+          - `message: optional string or null`
+
+            Details about the pending safety check.
+
+        - `status: optional "in_progress" or "completed" or "incomplete" or null`
+
+          The status of the message input. One of `in_progress`, `completed`, or `incomplete`. Populated when input items are returned via API.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+      - `WebSearchCall object { id, status, type, 2 more }`
+
+        The results of a web search tool call. See the
+        [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
+
+        - `id: string`
+
+          The unique ID of the web search tool call.
+
+        - `status: "in_progress" or "searching" or "completed" or 2 more`
+
+          The status of the web search tool call.
+
+          - `"in_progress"`
+
+          - `"searching"`
+
+          - `"completed"`
+
+          - `"failed"`
+
+          - `"incomplete"`
+
+        - `type: "web_search_call"`
+
+          The type of the web search tool call. Always `web_search_call`.
+
+          - `"web_search_call"`
+
+        - `action: optional Search { type, queries, query, sources }  or OpenPage { type, url }  or FindInPage { pattern, type, url }`
+
+          An object describing the specific action taken in this web search call.
+          Includes details on how the model used the web (search, open_page, find_in_page).
+
+          - `Search object { type, queries, query, sources }`
+
+            Action type "search" - Performs a web search query.
+
+            - `type: "search"`
+
+              The action type.
+
+              - `"search"`
+
+            - `queries: optional array of string`
+
+              The search queries.
+
+            - `query: optional string`
+
+              The search query.
+
+            - `sources: optional array of object { type, url }`
+
+              The sources used in the search.
+
+              - `type: "url"`
+
+                The type of source. Always `url`.
+
+                - `"url"`
+
+              - `url: string`
+
+                The URL of the source.
+
+                `format: uri`
+
+          - `OpenPage object { type, url }`
+
+            Action type "open_page" - Opens a specific URL from search results.
+
+            - `type: "open_page"`
+
+              The action type.
+
+              - `"open_page"`
+
+            - `url: optional string or null`
+
+              The URL opened by the model.
+
+              `format: uri`
+
+          - `FindInPage object { pattern, type, url }`
+
+            Action type "find_in_page": Searches for a pattern within a loaded page.
+
+            - `pattern: string`
+
+              The pattern or text to search for within the page.
+
+            - `type: "find_in_page"`
+
+              The action type.
+
+              - `"find_in_page"`
+
+            - `url: optional string or null`
+
+              The URL of the page searched for the pattern, when available.
+
+              `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
+
+      - `FunctionCall object { arguments, call_id, name, 6 more }`
+
+        A tool call to run a function. See the
+        [function calling guide](https://developers.openai.com/api/docs/guides/function-calling) for more information.
+
+        - `arguments: string`
+
+          A JSON string of the arguments to pass to the function.
+
+        - `call_id: string`
+
+          The unique ID of the function tool call generated by the model.
+
+        - `name: string`
+
+          The name of the function to run.
+
+        - `type: "function_call"`
+
+          The type of the function tool call. Always `function_call`.
+
+          - `"function_call"`
+
+        - `id: optional string`
+
+          The unique ID of the function tool call.
+
+        - `async: optional boolean`
+
+          Whether the function tool call runs asynchronously.
+
+        - `caller: optional Direct { type }  or Program { caller_id, type }  or null`
+
+          The execution context that produced this tool call.
+
+          - `Direct object { type }`
+
+            - `type: "direct" (default: "direct")`
+
+              - `"direct"`
+
+          - `Program object { caller_id, type }`
+
+            - `caller_id: string`
+
+              The call ID of the program item that produced this tool call.
+
+            - `type: "program" (default: "program")`
+
+              - `"program"`
+
+        - `namespace: optional string`
+
+          The namespace of the function to run.
+
+        - `status: optional "in_progress" or "completed" or "incomplete"`
+
+          The status of the item. One of `in_progress`, `completed`, or
+          `incomplete`. Populated when items are returned via API.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+      - `FunctionCallOutput object { output, type, id, 5 more }`
+
+        The output of a function tool call.
+
+        - `output: string or array of ResponseInputTextContent or ResponseInputImageContent or ResponseInputFileContent`
+
+          Text, image, or file output of the function tool call.
+
+          - `string`
+
+            A JSON string of the output of the function tool call.
+
+            `maxLength: 10485760`
+
+          - `array of ResponseInputTextContent or ResponseInputImageContent or ResponseInputFileContent`
+
+            An array of content outputs (text, image, file) for the function tool call.
+
+            - `ResponseInputTextContent object { text, type, prompt_cache_breakpoint }`
+
+              A text input to the model.
+
+            - `ResponseInputImageContent object { type, detail, file_id, 2 more }`
+
+              An image input to the model. Learn about [image inputs](https://developers.openai.com/api/docs/guides/images-vision)
+
+            - `ResponseInputFileContent object { type, detail, file_data, 4 more }`
+
+              A file input to the model.
+
+        - `type: "function_call_output" (default: "function_call_output")`
+
+          The type of the function tool call output. Always `function_call_output`.
+
+          - `"function_call_output"`
+
+        - `id: optional string or null`
+
+          The unique ID of the function tool call output. Populated when this item is returned via API.
+
+        - `call_id: optional string or null`
+
+          The unique ID of the function tool call generated by the model.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `caller: optional Direct { type }  or Program { caller_id, type }  or null`
+
+          The execution context that produced this tool call.
+
+          - `Direct object { type }`
+
+            - `type: "direct" (default: "direct")`
+
+              The caller type. Always `direct`.
+
+              - `"direct"`
+
+          - `Program object { caller_id, type }`
+
+            - `caller_id: string`
+
+              The call ID of the program item that produced this tool call.
+
+              `minLength: 1`, `maxLength: 64`
+
+            - `type: "program" (default: "program")`
+
+              The caller type. Always `program`.
+
+              - `"program"`
+
+        - `name: optional string or null`
+
+          The name of the tool that produced the output.
+
+          `minLength: 1`, `maxLength: 128`
+
+        - `namespace: optional string or null`
+
+          The namespace of the tool that produced the output.
+
+          `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
+
+        - `status: optional "in_progress" or "completed" or "incomplete" or null`
+
+          The status of the item. One of `in_progress`, `completed`, or `incomplete`. Populated when items are returned via API.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+      - `ToolSearchCall object { arguments, type, id, 3 more }`
+
+        - `arguments: unknown`
+
+          The arguments supplied to the tool search call.
+
+        - `type: "tool_search_call" (default: "tool_search_call")`
+
+          The item type. Always `tool_search_call`.
+
+          - `"tool_search_call"`
+
+        - `id: optional string or null`
+
+          The unique ID of this tool search call.
+
+        - `call_id: optional string or null`
+
+          The unique ID of the tool search call generated by the model.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `execution: optional "server" or "client"`
+
+          Whether tool search was executed by the server or by the client.
+
+          - `"server"`
+
+          - `"client"`
+
+        - `status: optional "in_progress" or "completed" or "incomplete" or null`
+
+          The status of the tool search call.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+      - `ToolSearchOutput object { tools, type, id, 3 more }`
+
+        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+
+          The loaded tool definitions returned by the tool search output.
+
+          - `Function object { name, parameters, strict, 6 more }`
+
+            Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
+
+            - `name: string`
+
+              The name of the function to call.
+
+            - `parameters: map[unknown] or null`
+
+              A JSON schema object describing the parameters of the function.
+
+            - `strict: boolean or null`
+
+              Whether strict parameter validation is enforced for this function tool.
+
+            - `type: "function" (default: "function")`
+
+              The type of the function tool. Always `function`.
+
+              - `"function"`
+
+            - `allowed_callers: optional array of "direct" or "programmatic" or null`
+
+              The tool invocation context(s).
+
+              - `"direct"`
+
+              - `"programmatic"`
+
+            - `async: optional boolean`
+
+            - `defer_loading: optional boolean`
+
+              Whether this function is deferred and loaded via tool search.
+
+            - `description: optional string or null`
+
+              A description of the function. Used by the model to determine whether or not to call the function.
+
+            - `output_schema: optional map[unknown] or null`
+
+              A JSON schema object describing the JSON value encoded in string outputs for this function.
+
+          - `FileSearch object { type, vector_store_ids, filters, 2 more }`
+
+            A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
+
+            - `type: "file_search" (default: "file_search")`
+
+              The type of the file search tool. Always `file_search`.
+
+              - `"file_search"`
+
+            - `vector_store_ids: array of string`
+
+              The IDs of the vector stores to search.
+
+            - `filters: optional ComparisonFilter or CompoundFilter or null`
+
+              A filter to apply.
+
+              - `ComparisonFilter object { key, type, value }`
+
+                A filter used to compare a specified attribute key to a given value using a defined comparison operation.
+
+              - `CompoundFilter object { filters, type }`
+
+                Combine multiple filters using `and` or `or`.
+
+            - `max_num_results: optional integer`
+
+              The maximum number of results to return. This number should be between 1 and 50 inclusive.
+
+            - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
+
+              Ranking options for search.
+
+              - `hybrid_search: optional object { embedding_weight, text_weight }`
+
+                Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
+
+                - `embedding_weight: number`
+
+                  The weight of the embedding in the reciprocal ranking fusion.
+
+                - `text_weight: number`
+
+                  The weight of the text in the reciprocal ranking fusion.
+
+              - `ranker: optional "auto" or "default-2024-11-15"`
+
+                The ranker to use for the file search.
+
+                - `"auto"`
+
+                - `"default-2024-11-15"`
+
+              - `score_threshold: optional number`
+
+                The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
+
+          - `Computer object { type }`
+
+            A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
+
+            - `type: "computer" (default: "computer")`
+
+              The type of the computer tool. Always `computer`.
+
+              - `"computer"`
+
+          - `ComputerUsePreview object { display_height, display_width, environment, type }`
+
+            A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
+
+            - `display_height: integer`
+
+              The height of the computer display.
+
+            - `display_width: integer`
+
+              The width of the computer display.
+
+            - `environment: "windows" or "mac" or "linux" or 2 more`
+
+              The type of computer environment to control.
+
+              - `"windows"`
+
+              - `"mac"`
+
+              - `"linux"`
+
+              - `"ubuntu"`
+
+              - `"browser"`
+
+            - `type: "computer_use_preview" (default: "computer_use_preview")`
+
+              The type of the computer use tool. Always `computer_use_preview`.
+
+              - `"computer_use_preview"`
+
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
+
+            Search the Internet for sources related to the prompt. Learn more about the
+            [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
+
+            - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
+
+              The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
+
+              - `"web_search"`
+
+              - `"web_search_2025_08_26"`
+
+            - `external_web_access: optional boolean (default: true)`
+
+              Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
+
+            - `filters: optional object { allowed_domains }  or null`
+
+              Filters for the search.
+
+              - `allowed_domains: optional array of string or null (default: [])`
+
+                Allowed domains for the search. If not provided, all domains are allowed.
+                Subdomains of the provided domains are allowed as well.
+
+                Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
+
+            - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
+
+              High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
+
+              - `"low"`
+
+              - `"medium"`
+
+              - `"high"`
+
+            - `user_location: optional object { city, country, region, 2 more }  or null`
+
+              The approximate location of the user. If omitted or null, defaults to the
+              United States. To avoid this fallback, pass `{"type": "approximate"}` without
+              location fields. To localize results, provide the relevant location fields.
+
+              - `city: optional string or null`
+
+                Free text input for the city of the user, e.g. `San Francisco`.
+
+              - `country: optional string or null`
+
+                The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
+
+              - `region: optional string or null`
+
+                Free text input for the region of the user, e.g. `California`.
+
+              - `timezone: optional string or null`
+
+                The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
+
+              - `type: optional "approximate" (default: "approximate")`
+
+                The type of location approximation. Always `approximate`.
+
+                - `"approximate"`
+
+          - `Mcp object { server_label, type, allowed_callers, 9 more }`
+
+            Give the model access to additional tools via remote Model Context Protocol
+            (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
+
+            - `server_label: string`
+
+              A label for this MCP server, used to identify it in tool calls.
+
+            - `type: "mcp"`
+
+              The type of the MCP tool. Always `mcp`.
+
+              - `"mcp"`
+
+            - `allowed_callers: optional array of "direct" or "programmatic" or null`
+
+              The tool invocation context(s).
+
+              `minItems: 1`
+
+              - `"direct"`
+
+              - `"programmatic"`
+
+            - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
+
+              List of allowed tool names or a filter object.
+
+              - `McpAllowedTools = array of string`
+
+                A string array of allowed tool names
+
+              - `McpToolFilter object { read_only, tool_names }`
+
+                A filter object to specify which tools are allowed.
+
+                - `read_only: optional boolean`
+
+                  Indicates whether or not a tool modifies data or is read-only. If an
+                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
+                  it will match this filter.
+
+                - `tool_names: optional array of string`
+
+                  List of allowed tool names.
+
+            - `authorization: optional string`
+
+              An OAuth access token that can be used with a remote MCP server, either
+              with a custom MCP server URL or a service connector. Your application
+              must handle the OAuth authorization flow and provide the token here.
+
+            - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
+
+              Identifier for service connectors, like those available in ChatGPT. One of
+              `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
+              about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
+
+              This field is deprecated for models released after September 1, 2026.
+              Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
+              connect through a Secure MCP Tunnel.
+
+              Currently supported `connector_id` values are:
+
+              - Dropbox: `connector_dropbox`
+              - Gmail: `connector_gmail`
+              - Google Calendar: `connector_googlecalendar`
+              - Google Drive: `connector_googledrive`
+              - Microsoft Teams: `connector_microsoftteams`
+              - Outlook Calendar: `connector_outlookcalendar`
+              - Outlook Email: `connector_outlookemail`
+              - SharePoint: `connector_sharepoint`
+
+              - `"connector_dropbox"`
+
+              - `"connector_gmail"`
+
+              - `"connector_googlecalendar"`
+
+              - `"connector_googledrive"`
+
+              - `"connector_microsoftteams"`
+
+              - `"connector_outlookcalendar"`
+
+              - `"connector_outlookemail"`
+
+              - `"connector_sharepoint"`
+
+            - `defer_loading: optional boolean`
+
+              Whether this MCP tool is deferred and discovered via tool search.
+
+            - `headers: optional map[string] or null`
+
+              Optional HTTP headers to send to the MCP server. Use for authentication
+              or other purposes.
+
+            - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
+
+              Specify which of the MCP server's tools require approval.
+
+              - `McpToolApprovalFilter object { always, never }`
+
+                Specify which of the MCP server's tools require approval. Can be
+                `always`, `never`, or a filter object associated with tools
+                that require approval.
+
+                - `always: optional object { read_only, tool_names }`
+
+                  A filter object to specify which tools are allowed.
+
+                  - `read_only: optional boolean`
+
+                    Indicates whether or not a tool modifies data or is read-only. If an
+                    MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
+                    it will match this filter.
+
+                  - `tool_names: optional array of string`
+
+                    List of allowed tool names.
+
+                - `never: optional object { read_only, tool_names }`
+
+                  A filter object to specify which tools are allowed.
+
+                  - `read_only: optional boolean`
+
+                    Indicates whether or not a tool modifies data or is read-only. If an
+                    MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
+                    it will match this filter.
+
+                  - `tool_names: optional array of string`
+
+                    List of allowed tool names.
+
+              - `McpToolApprovalSetting = "always" or "never"`
+
+                Specify a single approval policy for all tools. One of `always` or
+                `never`. When set to `always`, all tools will require approval. When
+                set to `never`, all tools will not require approval.
+
+                - `"always"`
+
+                - `"never"`
+
+            - `server_description: optional string`
+
+              Optional description of the MCP server, used to provide more context.
+
+            - `server_url: optional string`
+
+              The URL for the MCP server. One of `server_url`, `connector_id`, or
+              `tunnel_id` must be provided.
+
+              `format: uri`
+
+            - `tunnel_id: optional string`
+
+              The Secure MCP Tunnel ID to use instead of a direct server URL. One of
+              `server_url`, `connector_id`, or `tunnel_id` must be provided.
+
+              `pattern: ^tunnel_[a-z0-9]{32}$`
+
+          - `CodeInterpreter object { container, type, allowed_callers }`
+
+            A tool that runs Python code to help generate a response to a prompt.
+
+            - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
+
+              The code interpreter container. Can be a container ID or an object that
+              specifies uploaded file IDs to make available to your code, along with an
+              optional `memory_limit` setting.
+
+              - `string`
+
+                The container ID.
+
+              - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
+
+                Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
+
+                - `type: "auto" (default: "auto")`
+
+                  Always `auto`.
+
+                  - `"auto"`
+
+                - `file_ids: optional array of string`
+
+                  An optional list of uploaded files to make available to your code.
+
+                  `maxItems: 50`
+
+                - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
+
+                  The memory limit for the code interpreter container.
+
+                  - `"1g"`
+
+                  - `"4g"`
+
+                  - `"16g"`
+
+                  - `"64g"`
+
+                - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
+
+                  Network access policy for the container.
+
+                  - `ContainerNetworkPolicyDisabled object { type }`
+
+                  - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
+
+            - `type: "code_interpreter"`
+
+              The type of the code interpreter tool. Always `code_interpreter`.
+
+              - `"code_interpreter"`
+
+            - `allowed_callers: optional array of "direct" or "programmatic" or null`
+
+              The tool invocation context(s).
+
+              `minItems: 1`
+
+              - `"direct"`
+
+              - `"programmatic"`
+
+          - `ProgrammaticToolCalling object { type }`
+
+            - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
+
+              The type of the tool. Always `programmatic_tool_calling`.
+
+              - `"programmatic_tool_calling"`
+
+          - `ImageGeneration object { type, action, background, 13 more }`
+
+            A tool that generates images using the GPT image models.
+
+            - `type: "image_generation"`
+
+              The type of the image generation tool. Always `image_generation`.
+
+              - `"image_generation"`
+
+            - `action: optional "generate" or "edit" or "auto"`
+
+              Whether to generate a new image or edit an existing image. Default: `auto`.
+
+              - `"generate"`
+
+              - `"edit"`
+
+              - `"auto"`
+
+            - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
+
+              Set the background of the generated image. One of `transparent`, `opaque`,
+              or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
+              their `2026-09-08` snapshots, support `opaque` and `transparent`
+              backgrounds. Transparent backgrounds are available for supported GPT Image
+              models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
+              preview. When using `transparent`, set the output format to `png` or `webp`.
+              Default: `auto`.
+
+              - `"transparent"`
+
+              - `"opaque"`
+
+              - `"auto"`
+
+            - `complexity: optional "low" or "medium" or "high"`
+
+              Computation spent planning the image, independently of rendering quality.
+              Overrides the outer response's `reasoning.effort` for image generation.
+              When omitted, inherits a supported outer reasoning effort or uses the
+              image model's configured default.
+              For SVG output, controls the reference image, not the SVG author's
+              reasoning.
+
+              - `"low"`
+
+              - `"medium"`
+
+              - `"high"`
+
+            - `frame_count: optional integer (default: 9)`
+
+              Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
+
+              `minimum: 2`, `maximum: 16`
+
+            - `frame_duration_ms: optional integer (default: 200)`
+
+              Duration of each GIF frame in milliseconds, rounded to 10 ms.
+              Requires `output_format` to be `gif`. Default: 200.
+
+              `minimum: 20`, `maximum: 2000`
+
+            - `input_fidelity: optional "high" or "low" or null`
+
+              Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
+
+              - `"high"`
+
+              - `"low"`
+
+            - `input_image_mask: optional object { file_id, image_url }`
+
+              Optional mask for inpainting. Contains `image_url`
+              (string, optional) and `file_id` (string, optional).
+
+              - `file_id: optional string`
+
+                File ID for the mask image.
+
+              - `image_url: optional string`
+
+                Base64-encoded mask image.
+
+            - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
+
+              The image generation model to use. One of `gpt-image-1-mini`,
+              `gpt-image-1.5`, `gpt-image-2`,
+              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
+              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
+              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
+              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
+              `gpt-image-2.6-sunburst`.
+
+              `gpt-image-1` was shut down on October 23, 2026. Use
+              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
+
+              - `string`
+
+              - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
+
+                The image generation model to use. One of `gpt-image-1-mini`,
+                `gpt-image-1.5`, `gpt-image-2`,
+                `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
+                `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
+                `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
+                `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
+                `gpt-image-2.6-sunburst`.
+
+                `gpt-image-1` was shut down on October 23, 2026. Use
+                `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
+
+                - `"gpt-image-1"`
+
+                - `"gpt-image-1-mini"`
+
+                - `"gpt-image-2"`
+
+                - `"gpt-image-2-2026-04-21"`
+
+                - `"gpt-image-2.5-sunburst"`
+
+                - `"gpt-image-2.5-sunburst-2026-09-08"`
+
+                - `"gpt-image-2.5-flare"`
+
+                - `"gpt-image-2.5-flare-2026-09-08"`
+
+                - `"gpt-image-2.6-sunburst"`
+
+                - `"gpt-image-2.6-flare"`
+
+                - `"gpt-image-1.5"`
+
+                - `"chatgpt-image-latest"`
+
+            - `moderation: optional "auto" or "low" (default: "auto")`
+
+              Moderation level for the generated image. Default: `auto`.
+
+              - `"auto"`
+
+              - `"low"`
+
+            - `output_compression: optional integer (default: 100)`
+
+              Compression level for the output image. Default: 100.
+
+              `minimum: 0`, `maximum: 100`
+
+            - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
+
+              The output format of the generated image. One of `png`, `webp`, `jpeg`,
+              `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
+              that supports the selected format. GIF output does not support
+              partial image streaming (`partial_images` greater than `0`),
+              `input_image_mask`, or custom `output_compression`.
+              Responses lifecycle events can still be streamed for GIF output.
+
+              - `"png"`
+
+              - `"webp"`
+
+              - `"jpeg"`
+
+              - `"gif"`
+
+              - `"svg"`
+
+            - `partial_images: optional integer (default: 0)`
+
+              Number of partial images to generate in streaming mode, from 0 (default value) to 3.
+
+              `minimum: 0`, `maximum: 3`
+
+            - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
+
+              The quality of the generated image. The GPT image models support `low`,
+              `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
+              including their `2026-09-08` snapshots, also support `xhigh` and `max`.
+              Default: `auto`.
+
+              - `"low"`
+
+              - `"medium"`
+
+              - `"high"`
+
+              - `"xhigh"`
+
+              - `"max"`
+
+              - `"auto"`
+
+            - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
+
+              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
+
+              - `string`
+
+              - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
+
+                The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
+
+                - `"1024x1024"`
+
+                - `"1024x1536"`
+
+                - `"1536x1024"`
+
+                - `"auto"`
+
+            - `svg: optional object { model, reasoning }`
+
+              SVG author model settings. Requires `output_format` to be `svg`.
+              When SVG model selection is enabled, omitting this object uses the
+              outer response model. Otherwise, the default SVG author is used and
+              explicit model overrides are unavailable.
+
+              - `model: optional string`
+
+                `minLength: 1`
+
+              - `reasoning: optional object { effort }  or null`
+
+                Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
+
+                - `effort: optional "none" or "minimal" or "low" or 4 more`
+
+                  Controls how much effort the model should spend on reasoning for this request.
+
+                  - `"none"`
+
+                  - `"minimal"`
+
+                  - `"low"`
+
+                  - `"medium"`
+
+                  - `"high"`
+
+                  - `"xhigh"`
+
+                  - `"max"`
+
+          - `Shell object { type, allowed_callers, environment }`
+
+            A tool that allows the model to execute shell commands.
+
+            - `type: "shell" (default: "shell")`
+
+              The type of the shell tool. Always `shell`.
+
+              - `"shell"`
+
+            - `allowed_callers: optional array of "direct" or "programmatic" or null`
+
+              The tool invocation context(s).
+
+              `minItems: 1`
+
+              - `"direct"`
+
+              - `"programmatic"`
+
+            - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
+
+              - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
+
+              - `LocalEnvironment object { type, skills }`
+
+              - `ContainerReference object { container_id, type }`
+
+          - `Custom object { name, type, allowed_callers, 4 more }`
+
+            A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
+
+            - `name: string`
+
+              The name of the custom tool, used to identify it in tool calls.
+
+            - `type: "custom" (default: "custom")`
+
+              The type of the custom tool. Always `custom`.
+
+              - `"custom"`
+
+            - `allowed_callers: optional array of "direct" or "programmatic" or null`
+
+              The tool invocation context(s).
+
+              `minItems: 1`
+
+              - `"direct"`
+
+              - `"programmatic"`
+
+            - `async: optional boolean`
+
+              Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
+
+            - `defer_loading: optional boolean`
+
+              Whether this tool should be deferred and discovered via tool search.
+
+            - `description: optional string`
+
+              Optional description of the custom tool, used to provide more context.
+
+            - `format: optional CustomToolInputFormat`
+
+              The input format for the custom tool. Default is unconstrained text.
+
+          - `ToolSearchOutputNamespaceTool object { description, name, tools, type }`
+
+            Groups function/custom tools under a shared namespace.
+
+          - `ToolSearch object { type, description, execution, parameters }`
+
+            Hosted or BYOT tool search configuration for deferred tools.
+
+            - `type: "tool_search" (default: "tool_search")`
+
+              The type of the tool. Always `tool_search`.
+
+              - `"tool_search"`
+
+            - `description: optional string or null`
+
+              Description shown to the model for a client-executed tool search tool.
+
+            - `execution: optional "server" or "client"`
+
+              Whether tool search is executed by the server or by the client.
+
+              - `"server"`
+
+              - `"client"`
+
+            - `parameters: optional unknown or null`
+
+              Parameter schema for a client-executed tool search tool.
+
+          - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
+
+            This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
+
+            - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
+
+              The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
+
+              - `"web_search_preview"`
+
+              - `"web_search_preview_2025_03_11"`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
+              - `"text"`
+
+              - `"image"`
+
+            - `search_context_size: optional "low" or "medium" or "high"`
+
+              High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
+
+              - `"low"`
+
+              - `"medium"`
+
+              - `"high"`
+
+            - `user_location: optional object { type, city, country, 2 more }  or null`
+
+              The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
+
+              - `type: "approximate" (default: "approximate")`
+
+                The type of location approximation. Always `approximate`.
+
+                - `"approximate"`
+
+              - `city: optional string or null`
+
+                Free text input for the city of the user, e.g. `San Francisco`.
+
+              - `country: optional string or null`
+
+                The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
+
+              - `region: optional string or null`
+
+                Free text input for the region of the user, e.g. `California`.
+
+              - `timezone: optional string or null`
+
+                The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
+
+          - `ApplyPatch object { type, allowed_callers }`
+
+            Allows the assistant to create, delete, or update files using unified diffs.
+
+            - `type: "apply_patch" (default: "apply_patch")`
+
+              The type of the tool. Always `apply_patch`.
+
+              - `"apply_patch"`
+
+            - `allowed_callers: optional array of "direct" or "programmatic" or null`
+
+              The tool invocation context(s).
+
+              `minItems: 1`
+
+              - `"direct"`
+
+              - `"programmatic"`
+
+        - `type: "tool_search_output" (default: "tool_search_output")`
+
+          The item type. Always `tool_search_output`.
+
+          - `"tool_search_output"`
+
+        - `id: optional string or null`
+
+          The unique ID of this tool search output.
+
+        - `call_id: optional string or null`
+
+          The unique ID of the tool search call generated by the model.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `execution: optional "server" or "client"`
+
+          Whether tool search was executed by the server or by the client.
+
+          - `"server"`
+
+          - `"client"`
+
+        - `status: optional "in_progress" or "completed" or "incomplete" or null`
+
+          The status of the tool search output.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+      - `AdditionalTools object { role, tools, type, id }`
+
+        - `role: "developer" (default: "developer")`
+
+          The role that provided the additional tools. Only `developer` is supported.
+
+          - `"developer"`
+
+        - `tools: array of ReplayTool`
+
+          A list of additional tools made available at this item.
+
+          - `Function object { name, parameters, strict, 6 more }`
+
+            Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
+
+          - `FileSearch object { type, vector_store_ids, filters, 2 more }`
+
+            A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
+
+          - `Computer object { type }`
+
+            A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
+
+          - `ComputerUsePreview object { display_height, display_width, environment, type }`
+
+            A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
+
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
+
+            Search the Internet for sources related to the prompt. Learn more about the
+            [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
+
+          - `Mcp object { server_label, type, allowed_callers, 9 more }`
+
+            Give the model access to additional tools via remote Model Context Protocol
+            (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
+
+          - `CodeInterpreter object { container, type, allowed_callers }`
+
+            A tool that runs Python code to help generate a response to a prompt.
+
+          - `ProgrammaticToolCalling object { type }`
+
+          - `ImageGeneration object { type, action, background, 13 more }`
+
+            A tool that generates images using the GPT image models.
+
+          - `Shell object { type, allowed_callers, environment }`
+
+            A tool that allows the model to execute shell commands.
+
+          - `Custom object { name, type, allowed_callers, 4 more }`
+
+            A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
+
+          - `Namespace object { description, name, tools, type }`
+
+            Groups function/custom tools under a shared namespace.
+
+          - `ToolSearch object { type, description, execution, parameters }`
+
+            Hosted or BYOT tool search configuration for deferred tools.
+
+          - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
+
+            This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
+
+          - `ApplyPatch object { type, allowed_callers }`
+
+            Allows the assistant to create, delete, or update files using unified diffs.
+
+        - `type: "additional_tools" (default: "additional_tools")`
+
+          The item type. Always `additional_tools`.
+
+          - `"additional_tools"`
+
+        - `id: optional string or null`
+
+          The unique ID of this additional tools item.
+
+      - `ConfigurationUpdate object { type, id, reasoning, text }`
+
+        An update to the conversation's response configuration. Supply reasoning,
+        text, or both. Each setting stays in effect until a later update replaces it.
+
+        - `type: "configuration_update" (default: "configuration_update")`
+
+          The item type. Always `configuration_update`.
+
+          - `"configuration_update"`
+
+        - `id: optional string or null`
+
+          The unique ID of the configuration update item.
+
+        - `reasoning: optional object { effort, experimental }`
+
+          Update the reasoning settings.
+
+          - `effort: optional ReasoningEffort or null (default: "medium")`
+
+            The reasoning effort to use for subsequent responses until another
+            configuration update replaces it.
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
+
+        - `text: optional object { format }`
+
+          The text output configuration for subsequent responses.
+
+          - `format: ResponseFormatText or ResponseFormatTextJSONSchemaConfig`
+
+            Use a JSON schema for structured output or text to return to plain text.
+
+            - `ResponseFormatText object { type }`
+
+              Default response format. Used to generate text responses.
+
+            - `ResponseFormatTextJSONSchemaConfig object { name, schema, type, 2 more }`
+
+              JSON Schema response format. Used to generate structured JSON responses.
+              Learn more about [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
+
+      - `Reasoning object { id, summary, type, 3 more }`
+
+        A description of the chain of thought used by a reasoning model while generating
+        a response. Be sure to include these items in your `input` to the Responses API
+        for subsequent turns of a conversation if you are manually
+        [managing context](https://developers.openai.com/api/docs/guides/conversation-state).
+
+        - `id: string`
+
+          The unique identifier of the reasoning content.
+
+        - `summary: array of SummaryTextContent`
+
+          Reasoning summary content.
+
+          - `text: string`
+
+            A summary of the reasoning output from the model so far.
+
+          - `type: "summary_text" (default: "summary_text")`
+
+            The type of the object. Always `summary_text`.
+
+        - `type: "reasoning"`
+
+          The type of the object. Always `reasoning`.
+
+          - `"reasoning"`
+
+        - `content: optional array of object { text, type }`
+
+          Reasoning text content.
+
+          - `text: string`
+
+            The reasoning text from the model.
+
+          - `type: "reasoning_text" (default: "reasoning_text")`
+
+            The type of the reasoning text. Always `reasoning_text`.
+
+            - `"reasoning_text"`
+
+        - `encrypted_content: optional string or null`
+
+          The encrypted content of the reasoning item. This is populated by default
+          for reasoning items returned by `POST /v1/responses` and WebSocket
+          `response.create` requests.
+
+          When streaming, use the completed reasoning item and its
+          `encrypted_content` from the `response.output_item.done` event in
+          subsequent requests. The `encrypted_content` in
+          `response.output_item.added` may be incomplete. This is especially
+          important when `store` is `false` or when using Zero Data Retention.
+
+        - `status: optional "in_progress" or "completed" or "incomplete"`
+
+          The status of the item. One of `in_progress`, `completed`, or
+          `incomplete`. Populated when items are returned via API.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
+
+      - `Compaction object { encrypted_content, type, id }`
+
+        A compaction item generated by the [`v1/responses/compact` API](compact.md).
+
+        - `encrypted_content: string`
+
+          The encrypted content of the compaction summary.
+
+          `maxLength: 104857600`
+
+        - `type: "compaction" (default: "compaction")`
+
+          The type of the item. Always `compaction`.
+
+          - `"compaction"`
+
+        - `id: optional string or null`
+
+          The ID of the compaction item.
+
+      - `ImageGenerationCall object { id, result, status, 9 more }`
+
+        An image generation request made by the model.
+
+        - `id: string`
+
+          The unique ID of the image generation call.
+
+        - `result: string or null`
+
+          The generated image encoded in base64.
+
+        - `status: "in_progress" or "completed" or "generating" or "failed"`
+
+          The status of the image generation call.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"generating"`
+
+          - `"failed"`
+
+        - `type: "image_generation_call"`
+
+          The type of the image generation call. Always `image_generation_call`.
+
+          - `"image_generation_call"`
+
+        - `action: optional "generate" or "edit" or "auto" or null`
+
+          The action used for image generation.
+
+          - `"generate"`
+
+          - `"edit"`
+
+          - `"auto"`
+
+        - `background: optional "transparent" or "opaque" or "auto" or null`
+
+          The background setting used for generation.
+
+          - `"transparent"`
+
+          - `"opaque"`
+
+          - `"auto"`
+
+        - `error: optional object { code, message, param, 2 more }`
+
+          Details of a moderation failure, when available.
+
+          - `code: string or null`
+
+            The error code.
+
+          - `message: string`
+
+            A description of the error.
+
+          - `param: string or null`
+
+            The related request parameter.
+
+          - `type: string`
+
+            The error type.
+
+          - `moderation_details: optional object { categories, moderation_stage }`
+
+            Public details for a `moderation_blocked` error, when available.
+
+            - `categories: array of string`
+
+              Public moderation categories. New category values may be added over time.
+
+            - `moderation_stage: "input" or "output" or "unknown"`
+
+              The stage where moderation blocked the image generation call.
+
+              - `"input"`
+
+              - `"output"`
+
+              - `"unknown"`
+
+        - `output_format: optional "png" or "webp" or "jpeg" or 2 more or null`
+
+          The output format used for generation.
+
+          - `"png"`
+
+          - `"webp"`
+
+          - `"jpeg"`
+
+          - `"gif"`
+
+          - `"svg"`
+
+        - `quality: optional "low" or "medium" or "high" or 3 more or null`
+
+          The quality of the image generated by the image generation tool call. One of `low`, `medium`, `high`, `xhigh`, `max`, or `auto`.
+
+          - `"low"`
+
+          - `"medium"`
+
+          - `"high"`
+
+          - `"xhigh"`
+
+          - `"max"`
+
+          - `"auto"`
+
+        - `revised_prompt: optional string or null`
+
+          The prompt that was used after any model prompt rewriting.
+
+        - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or null`
+
+          The image dimensions as a `WIDTHxHEIGHT` string, for example `1536x864`.
+
+          - `string`
+
+          - `"1024x1024" or "1024x1536" or "1536x1024"`
+
+            The image dimensions as a `WIDTHxHEIGHT` string, for example `1536x864`.
+
+            - `"1024x1024"`
+
+            - `"1024x1536"`
+
+            - `"1536x1024"`
+
+        - `svg_usage: optional object { input_tokens, model, output_tokens, 2 more }`
+
+          - `input_tokens: integer`
+
+          - `model: string`
+
+          - `output_tokens: integer`
+
+          - `reasoning_tokens: integer`
+
+          - `total_tokens: integer`
+
+      - `CodeInterpreterCall object { id, code, container_id, 3 more }`
+
+        A tool call to run code.
+
+        - `id: string`
+
+          The unique ID of the code interpreter tool call.
+
+        - `code: string or null`
+
+          The code to run, or null if not available.
+
+        - `container_id: string`
+
+          The ID of the container used to run the code.
+
+        - `outputs: array of Logs { logs, type }  or Image { type, url }  or null`
+
+          The outputs generated by the code interpreter, such as logs or images.
+          Can be null if no outputs are available.
+
+          - `Logs object { logs, type }`
+
+            The logs output from the code interpreter.
+
+            - `logs: string`
+
+              The logs output from the code interpreter.
+
+            - `type: "logs" (default: "logs")`
+
+              The type of the output. Always `logs`.
+
+              - `"logs"`
+
+          - `Image object { type, url }`
+
+            The image output from the code interpreter.
+
+            - `type: "image" (default: "image")`
+
+              The type of the output. Always `image`.
+
+              - `"image"`
+
+            - `url: string`
+
+              The URL of the image output from the code interpreter.
+
+              `format: uri`
+
+        - `status: "in_progress" or "completed" or "incomplete" or 2 more`
+
+          The status of the code interpreter tool call. Valid values are `in_progress`, `completed`, `incomplete`, `interpreting`, and `failed`.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+          - `"interpreting"`
+
+          - `"failed"`
+
+        - `type: "code_interpreter_call" (default: "code_interpreter_call")`
+
+          The type of the code interpreter tool call. Always `code_interpreter_call`.
+
+          - `"code_interpreter_call"`
+
+      - `ShellCall object { action, call_id, type, 4 more }`
+
+        A tool representing a request to execute one or more shell commands.
+
+        - `action: object { commands, max_output_length, timeout_ms }`
+
+          The shell commands and limits that describe how to run the tool call.
+
+          - `commands: array of string`
+
+            Ordered shell commands for the execution environment to run.
+
+          - `max_output_length: optional integer or null`
+
+            Maximum number of UTF-8 characters to capture from combined stdout and stderr output.
+
+          - `timeout_ms: optional integer or null`
+
+            Maximum wall-clock time in milliseconds to allow the shell commands to run.
+
+        - `call_id: string`
+
+          The unique ID of the shell tool call generated by the model.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `type: "shell_call" (default: "shell_call")`
+
+          The type of the item. Always `shell_call`.
+
+          - `"shell_call"`
+
+        - `id: optional string or null`
+
+          The unique ID of the shell tool call. Populated when this item is returned via API.
+
+        - `caller: optional Direct { type }  or Program { caller_id, type }  or null`
+
+          The execution context that produced this tool call.
+
+          - `Direct object { type }`
+
+            - `type: "direct" (default: "direct")`
+
+              The caller type. Always `direct`.
+
+              - `"direct"`
+
+          - `Program object { caller_id, type }`
+
+            - `caller_id: string`
+
+              The call ID of the program item that produced this tool call.
+
+              `minLength: 1`, `maxLength: 64`
+
+            - `type: "program" (default: "program")`
+
+              The caller type. Always `program`.
+
+              - `"program"`
+
+        - `environment: optional LocalEnvironment or ContainerReference or null`
+
+          The environment to execute the shell commands in.
+
+          - `LocalEnvironment object { type, skills }`
+
+          - `ContainerReference object { container_id, type }`
+
+        - `status: optional "in_progress" or "completed" or "incomplete" or null`
+
+          The status of the shell call. One of `in_progress`, `completed`, or `incomplete`.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+      - `ShellCallOutput object { call_id, output, type, 4 more }`
+
+        The streamed output items emitted by a shell tool call.
+
+        - `call_id: string`
+
+          The unique ID of the shell tool call generated by the model.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `output: array of ResponseFunctionShellCallOutputContent`
+
+          Captured chunks of stdout and stderr output, along with their associated outcomes.
+
+          - `outcome: Timeout { type }  or Exit { exit_code, type }`
+
+            The exit or timeout outcome associated with this shell call.
+
+          - `stderr: string`
+
+            Captured stderr output for the shell call.
+
+            `maxLength: 10485760`
+
+          - `stdout: string`
+
+            Captured stdout output for the shell call.
+
+            `maxLength: 10485760`
+
+        - `type: "shell_call_output" (default: "shell_call_output")`
+
+          The type of the item. Always `shell_call_output`.
+
+          - `"shell_call_output"`
+
+        - `id: optional string or null`
+
+          The unique ID of the shell tool call output. Populated when this item is returned via API.
+
+        - `caller: optional Direct { type }  or Program { caller_id, type }  or null`
+
+          The execution context that produced this tool call.
+
+          - `Direct object { type }`
+
+            - `type: "direct" (default: "direct")`
+
+              The caller type. Always `direct`.
+
+              - `"direct"`
+
+          - `Program object { caller_id, type }`
+
+            - `caller_id: string`
+
+              The call ID of the program item that produced this tool call.
+
+              `minLength: 1`, `maxLength: 64`
+
+            - `type: "program" (default: "program")`
+
+              The caller type. Always `program`.
+
+              - `"program"`
+
+        - `max_output_length: optional integer or null`
+
+          The maximum number of UTF-8 characters captured for this shell call's combined output.
+
+        - `status: optional "in_progress" or "completed" or "incomplete" or null`
+
+          The status of the shell call output.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+      - `ApplyPatchCall object { call_id, operation, status, 3 more }`
+
+        A tool call representing a request to create, delete, or update files using diff patches.
+
+        - `call_id: string`
+
+          The unique ID of the apply patch tool call generated by the model.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `operation: CreateFile { diff, path, type }  or DeleteFile { path, type }  or UpdateFile { diff, path, type }`
+
+          The specific create, delete, or update instruction for the apply_patch tool call.
+
+          - `CreateFile object { diff, path, type }`
+
+            Instruction for creating a new file via the apply_patch tool.
+
+            - `diff: string`
+
+              Unified diff content to apply when creating the file.
+
+              `maxLength: 10485760`
+
+            - `path: string`
+
+              Path of the file to create relative to the workspace root.
+
+              `minLength: 1`
+
+            - `type: "create_file" (default: "create_file")`
+
+              The operation type. Always `create_file`.
+
+              - `"create_file"`
+
+          - `DeleteFile object { path, type }`
+
+            Instruction for deleting an existing file via the apply_patch tool.
+
+            - `path: string`
+
+              Path of the file to delete relative to the workspace root.
+
+              `minLength: 1`
+
+            - `type: "delete_file" (default: "delete_file")`
+
+              The operation type. Always `delete_file`.
+
+              - `"delete_file"`
+
+          - `UpdateFile object { diff, path, type }`
+
+            Instruction for updating an existing file via the apply_patch tool.
+
+            - `diff: string`
+
+              Unified diff content to apply to the existing file.
+
+              `maxLength: 10485760`
+
+            - `path: string`
+
+              Path of the file to update relative to the workspace root.
+
+              `minLength: 1`
+
+            - `type: "update_file" (default: "update_file")`
+
+              The operation type. Always `update_file`.
+
+              - `"update_file"`
+
+        - `status: "in_progress" or "completed"`
+
+          The status of the apply patch tool call. One of `in_progress` or `completed`.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+        - `type: "apply_patch_call" (default: "apply_patch_call")`
+
+          The type of the item. Always `apply_patch_call`.
+
+          - `"apply_patch_call"`
+
+        - `id: optional string or null`
+
+          The unique ID of the apply patch tool call. Populated when this item is returned via API.
+
+        - `caller: optional Direct { type }  or Program { caller_id, type }  or null`
+
+          The execution context that produced this tool call.
+
+          - `Direct object { type }`
+
+            - `type: "direct" (default: "direct")`
+
+              The caller type. Always `direct`.
+
+              - `"direct"`
+
+          - `Program object { caller_id, type }`
+
+            - `caller_id: string`
+
+              The call ID of the program item that produced this tool call.
+
+              `minLength: 1`, `maxLength: 64`
+
+            - `type: "program" (default: "program")`
+
+              The caller type. Always `program`.
+
+              - `"program"`
+
+      - `ApplyPatchCallOutput object { call_id, status, type, 3 more }`
+
+        The streamed output emitted by an apply patch tool call.
+
+        - `call_id: string`
+
+          The unique ID of the apply patch tool call generated by the model.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `status: "completed" or "failed"`
+
+          The status of the apply patch tool call output. One of `completed` or `failed`.
+
+          - `"completed"`
+
+          - `"failed"`
+
+        - `type: "apply_patch_call_output" (default: "apply_patch_call_output")`
+
+          The type of the item. Always `apply_patch_call_output`.
+
+          - `"apply_patch_call_output"`
+
+        - `id: optional string or null`
+
+          The unique ID of the apply patch tool call output. Populated when this item is returned via API.
+
+        - `caller: optional Direct { type }  or Program { caller_id, type }  or null`
+
+          The execution context that produced this tool call.
+
+          - `Direct object { type }`
+
+            - `type: "direct" (default: "direct")`
+
+              The caller type. Always `direct`.
+
+              - `"direct"`
+
+          - `Program object { caller_id, type }`
+
+            - `caller_id: string`
+
+              The call ID of the program item that produced this tool call.
+
+              `minLength: 1`, `maxLength: 64`
+
+            - `type: "program" (default: "program")`
+
+              The caller type. Always `program`.
+
+              - `"program"`
+
+        - `output: optional string or null`
+
+          Optional human-readable log text from the apply patch tool (e.g., patch results or errors).
+
+          `maxLength: 10485760`
+
+      - `McpListTools object { id, server_label, tools, 2 more }`
+
+        A list of tools available on an MCP server.
+
+        - `id: string`
+
+          The unique ID of the list.
+
+        - `server_label: string`
+
+          The label of the MCP server.
+
+        - `tools: array of object { input_schema, name, annotations, description }`
+
+          The tools available on the server.
+
+          - `input_schema: unknown`
+
+            The JSON schema describing the tool's input.
+
+          - `name: string`
+
+            The name of the tool.
+
+          - `annotations: optional unknown or null`
+
+            Additional annotations about the tool.
+
+          - `description: optional string or null`
+
+            The description of the tool.
+
+        - `type: "mcp_list_tools"`
+
+          The type of the item. Always `mcp_list_tools`.
+
+          - `"mcp_list_tools"`
+
+        - `error: optional string or null`
+
+          Error message if the server could not list tools.
+
+      - `McpApprovalRequest object { id, arguments, name, 2 more }`
+
+        A request for human approval of a tool invocation.
+
+        - `id: string`
+
+          The unique ID of the approval request.
+
+        - `arguments: string`
+
+          A JSON string of arguments for the tool.
+
+        - `name: string`
+
+          The name of the tool to run.
+
+        - `server_label: string`
+
+          The label of the MCP server making the request.
+
+        - `type: "mcp_approval_request"`
+
+          The type of the item. Always `mcp_approval_request`.
+
+          - `"mcp_approval_request"`
+
+      - `McpApprovalResponse object { approval_request_id, approve, type, 2 more }`
+
+        A response to an MCP approval request.
+
+        - `approval_request_id: string`
+
+          The ID of the approval request being answered.
+
+        - `approve: boolean`
+
+          Whether the request was approved.
+
+        - `type: "mcp_approval_response"`
+
+          The type of the item. Always `mcp_approval_response`.
+
+          - `"mcp_approval_response"`
+
+        - `id: optional string or null`
+
+          The unique ID of the approval response
+
+        - `reason: optional string or null`
+
+          Optional reason for the decision.
+
+      - `McpCall object { id, arguments, name, 6 more }`
+
+        An invocation of a tool on an MCP server.
+
+        - `id: string`
+
+          The unique ID of the tool call.
+
+        - `arguments: string`
+
+          A JSON string of the arguments passed to the tool.
+
+        - `name: string`
+
+          The name of the tool that was run.
+
+        - `server_label: string`
+
+          The label of the MCP server running the tool.
+
+        - `type: "mcp_call"`
+
+          The type of the item. Always `mcp_call`.
+
+          - `"mcp_call"`
+
+        - `approval_request_id: optional string or null`
+
+          Unique identifier for the MCP tool call approval request.
+          Include this value in a subsequent `mcp_approval_response` input to approve or reject the corresponding tool call.
+
+        - `error: optional McpToolCallError or null`
+
+          The error from the tool call, if any.
+
+        - `output: optional string or null`
+
+          The output from the tool call.
+
+        - `status: optional "in_progress" or "completed" or "incomplete" or 2 more`
+
+          The status of the tool call. One of `in_progress`, `completed`, `incomplete`, `calling`, or `failed`.
+
+          - `"in_progress"`
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+          - `"calling"`
+
+          - `"failed"`
+
+      - `CustomToolCallOutput object { call_id, output, type, 2 more }`
+
+        The output of a custom tool call from your code, being sent back to the model.
+
+        - `call_id: string`
+
+          The call ID, used to map this custom tool call output to a custom tool call.
+
+        - `output: string or array of ResponseInputText or ResponseInputImage or ResponseInputFile`
+
+          The output from the custom tool call generated by your code.
+          Can be a string or an list of output content.
+
+          - `StringOutput = string`
+
+            A string of the output of the custom tool call.
+
+          - `OutputContentList = array of ResponseInputText or ResponseInputImage or ResponseInputFile`
+
+            Text, image, or file output of the custom tool call.
+
+            - `ResponseInputText object { text, type, prompt_cache_breakpoint }`
+
+              A text input to the model.
+
+            - `ResponseInputImage object { detail, type, file_id, 2 more }`
+
+              An image input to the model. Learn about [image inputs](https://developers.openai.com/api/docs/guides/images-vision).
+
+            - `ResponseInputFile object { type, detail, file_data, 4 more }`
+
+              A file input to the model.
+
+        - `type: "custom_tool_call_output"`
+
+          The type of the custom tool call output. Always `custom_tool_call_output`.
+
+          - `"custom_tool_call_output"`
+
+        - `id: optional string`
+
+          The unique ID of the custom tool call output in the OpenAI platform.
+
+        - `caller: optional Direct { type }  or Program { caller_id, type }  or null`
+
+          The execution context that produced this tool call.
+
+          - `Direct object { type }`
+
+            - `type: "direct" (default: "direct")`
+
+              The caller type. Always `direct`.
+
+              - `"direct"`
+
+          - `Program object { caller_id, type }`
+
+            - `caller_id: string`
+
+              The call ID of the program item that produced this tool call.
+
+              `minLength: 1`, `maxLength: 64`
+
+            - `type: "program" (default: "program")`
+
+              The caller type. Always `program`.
+
+              - `"program"`
+
+      - `CustomToolCall object { call_id, input, name, 5 more }`
+
+        A call to a custom tool created by the model.
+
+        - `call_id: string`
+
+          An identifier used to map this custom tool call to a tool call output.
+
+        - `input: string`
+
+          The input for the custom tool call generated by the model.
+
+        - `name: string`
+
+          The name of the custom tool being called.
+
+        - `type: "custom_tool_call"`
+
+          The type of the custom tool call. Always `custom_tool_call`.
+
+          - `"custom_tool_call"`
+
+        - `id: optional string`
+
+          The unique ID of the custom tool call in the OpenAI platform.
+
+        - `async: optional boolean`
+
+          Whether the custom tool call runs asynchronously.
+
+        - `caller: optional Direct { type }  or Program { caller_id, type }  or null`
+
+          The execution context that produced this tool call.
+
+          - `Direct object { type }`
+
+            - `type: "direct" (default: "direct")`
+
+              - `"direct"`
+
+          - `Program object { caller_id, type }`
+
+            - `caller_id: string`
+
+              The call ID of the program item that produced this tool call.
+
+            - `type: "program" (default: "program")`
+
+              - `"program"`
+
+        - `namespace: optional string`
+
+          The namespace of the custom tool being called.
+
+      - `CompactionTrigger object { type, id }`
+
+        Compacts the current context. Must be the final input item.
+
+        - `type: "compaction_trigger" (default: "compaction_trigger")`
+
+          The type of the item. Always `compaction_trigger`.
+
+          - `"compaction_trigger"`
+
+        - `id: optional string or null`
+
+          The unique ID of this compaction trigger.
+
+      - `ItemReference object { id, type }`
+
+        An internal identifier for an item to reference.
+
+        - `id: string`
+
+          The ID of the item to reference.
+
+        - `type: optional "item_reference" or null (default: "item_reference")`
+
+          The type of item to reference. Always `item_reference`.
+
+          - `"item_reference"`
+
+      - `Program object { id, call_id, code, 2 more }`
+
+        - `id: string`
+
+          The unique ID of this program item.
+
+        - `call_id: string`
+
+          The stable call ID of the program item.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `code: string`
+
+          The JavaScript source executed by programmatic tool calling.
+
+          `maxLength: 10485760`
+
+        - `fingerprint: string`
+
+          Opaque program replay fingerprint that must be round-tripped.
+
+          `maxLength: 10485760`
+
+        - `type: "program" (default: "program")`
+
+          The item type. Always `program`.
+
+          - `"program"`
+
+      - `ProgramOutput object { id, call_id, result, 2 more }`
+
+        - `id: string`
+
+          The unique ID of this program output item.
+
+        - `call_id: string`
+
+          The call ID of the program item.
+
+          `minLength: 1`, `maxLength: 64`
+
+        - `result: string`
+
+          The result produced by the program item.
+
+          `maxLength: 10485760`
+
+        - `status: "completed" or "incomplete"`
+
+          The terminal status of the program output.
+
+          - `"completed"`
+
+          - `"incomplete"`
+
+        - `type: "program_output" (default: "program_output")`
+
+          The item type. Always `program_output`.
+
+          - `"program_output"`
+
+    - `ResponseWebsocketUserMessage object { content, role, status, type }`
+
+      A user message with text, images, files, audio, video references, or temporary content buffers. Buffer references
+      are only accepted over WebSocket, in the content of a user message.
+
+      - `content: string or array of ResponseInputTextContent or ResponseInputImageContent or ResponseInputFileContent or 5 more`
+
+        - `string`
+
+        - `ContentParts = array of ResponseInputTextContent or ResponseInputImageContent or ResponseInputFileContent or 5 more`
+
+          - `ResponseInputTextContent object { text, type, prompt_cache_breakpoint }`
+
+            A text input to the model.
+
+          - `ResponseInputImageContent object { type, detail, file_id, 2 more }`
+
+            An image input to the model. Learn about [image inputs](https://developers.openai.com/api/docs/guides/images-vision)
+
+          - `ResponseInputFileContent object { type, detail, file_data, 4 more }`
+
+            A file input to the model.
+
+          - `ResponseInputAudioURL object { audio_url, type, format, prompt_cache_breakpoint }`
+
+            An audio input in a user message, supplied as a base64 data URL. The complete clip must be at most 20 minutes and its data URL at most 50 MiB, including the prefix and base64 payload. Remote URLs are not supported. Container formats may omit `format`; raw PCM requires it.
+
+            - `audio_url: string`
+
+              A base64-encoded audio file in a data URL. Remote URLs are not supported.
+
+              `pattern: ^data:`, `maxLength: 52428800`, `format: uri`
+
+            - `type: "input_audio" (default: "input_audio")`
+
+              The type of the input item. Always `input_audio`.
+
+              - `"input_audio"`
+
+            - `format: optional ResponseInputAudioFormat`
+
+              Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+
+              - `EncodedAudioFormatParam object { type }`
+
+                A WAV, MP3, M4A, WebM, or Ogg container. Omit `sample_rate`; the container carries its audio metadata.
+
+                - `type: "audio/wav" or "audio/mpeg" or "audio/mp4" or 2 more`
+
+                  - `"audio/wav"`
+
+                  - `"audio/mpeg"`
+
+                  - `"audio/mp4"`
+
+                  - `"audio/webm"`
+
+                  - `"audio/ogg"`
+
+              - `RawAudioFormatParam object { sample_rate, type }`
+
+                Headerless mono, signed 16-bit little-endian PCM. Declare the actual source sample rate.
+
+                - `sample_rate: integer`
+
+                  Source sample rate in Hz, as an integer from 8,000 through 48,000.
+
+                  `minimum: 8000`, `maximum: 48000`
+
+                - `type: "audio/pcm"`
+
+                  - `"audio/pcm"`
+
+            - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+              Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
+
+          - `ResponseInputAudioFile object { file_id, type, format, prompt_cache_breakpoint }`
+
+            An audio input in a user message, supplied through the Files API. The uploaded file must be at most 100 MiB and the complete clip at most 20 minutes. Use a .wav, .mp3, .m4a, .webm, .ogg, or .pcm filename extension. Container formats may omit `format`; raw PCM requires it.
+
+            - `file_id: string`
+
+              The ID of an uploaded audio file.
+
+              `minLength: 1`
+
+            - `type: "input_audio" (default: "input_audio")`
+
+              The type of the input item. Always `input_audio`.
+
+              - `"input_audio"`
+
+            - `format: optional ResponseInputAudioFormat`
+
+              Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+
+            - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+              Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
+
+          - `ResponseClientVideoReference object { execution, type, video_id }`
+
+            A video the client reads locally.
+
+            - `execution: "client" (default: "client")`
+
+              - `"client"`
+
+            - `type: "input_video_reference" (default: "input_video_reference")`
+
+              - `"input_video_reference"`
+
+            - `video_id: string`
+
+              The client video ID, 1 to 64 UTF-8 bytes.
+
+              `minLength: 1`, `maxLength: 64`
+
+          - `ResponseHostedVideoReference object { execution, file_id, type }`
+
+            An uploaded video the server reads through the Files API.
+
+            - `execution: "server" (default: "server")`
+
+              - `"server"`
+
+            - `file_id: string`
+
+              The ID of the uploaded video file, 1 to 64 UTF-8 bytes.
+
+              `pattern: ^file[a-zA-Z0-9_-]*$`, `minLength: 1`, `maxLength: 64`
+
+            - `type: "input_video_reference" (default: "input_video_reference")`
+
+              - `"input_video_reference"`
+
+          - `ResponseContentPartBufferReference object { buffer_id, type }`
+
+            A reference to one temporary content buffer on this WebSocket connection and
+            lane. Only valid inside user-message content in `response.create`. Acceptance
+            consumes the buffer once. A connection accepts at most 16 in-flight buffered
+            responses. The reference contains exactly `type` and `buffer_id`; it is not a
+            stored item or output content.
+
+            - `buffer_id: string`
+
+              The identifier supplied when creating the buffer.
+
+              `minLength: 1`, `maxLength: 32`
+
+            - `type: "content_part_buffer_reference"`
+
+              - `"content_part_buffer_reference"`
+
+      - `role: "user"`
+
+        - `"user"`
+
+      - `status: optional "in_progress" or "completed" or "incomplete"`
+
+        The status of the item, populated when items are returned via API.
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: optional "message"`
+
+        - `"message"`
+
+    - `ResponseVideoMetadataCallInput object { id, call_id, execution, 3 more }`
+
+      A request to return the source video's metadata.
+
+      - `id: string`
+
+      - `call_id: string`
+
+        `minLength: 1`, `maxLength: 64`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_metadata_call" (default: "video_metadata_call")`
+
+        - `"video_metadata_call"`
+
+      - `file_id: optional string or null`
+
+        The uploaded video file ID for server execution, 1 to 64 UTF-8 bytes.
+
+        `minLength: 1`, `maxLength: 64`
+
+      - `video_id: optional string or null`
+
+        The client video ID, 1 to 64 UTF-8 bytes.
+
+        `minLength: 1`, `maxLength: 64`
+
+    - `ResponseVideoReadCallInput object { id, call_id, end_seconds, 9 more }`
+
+      A request to read an interval of video. Only completed calls can be replayed.
+
+      - `id: string`
+
+      - `call_id: string`
+
+        `minLength: 1`, `maxLength: 64`
+
+      - `end_seconds: number`
+
+        `exclusiveMinimum: 0`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `modalities: array of "frames" or "audio"`
+
+        `minItems: 1`, `maxItems: 2`
+
+        - `"frames"`
+
+        - `"audio"`
+
+      - `start_seconds: number`
+
+        `minimum: 0`
+
+      - `status: "completed" (default: "completed")`
+
+        - `"completed"`
+
+      - `type: "video_read_call" (default: "video_read_call")`
+
+        - `"video_read_call"`
+
+      - `compression: optional number or null`
+
+        `minimum: 0`, `maximum: 1`
+
+      - `file_id: optional string or null`
+
+        The uploaded video file ID for server execution, 1 to 64 UTF-8 bytes.
+
+        `minLength: 1`, `maxLength: 64`
+
+      - `frames: optional ResponseVideoFrameOptions or null`
+
+        Frame sampling, resizing, and crop options for a video read.
+
+        - `fps: number`
+
+          The requested frame sampling rate in frames per second.
+
+          `exclusiveMinimum: 0`
+
+        - `crop: optional object { height, width, x, y }  or null`
+
+          A rectangle in full-resolution display pixels measured from the top-left corner of the source. Apply the crop before resizing.
+
+          - `height: integer`
+
+            `minimum: 1`, `maximum: 4294967295`
+
+          - `width: integer`
+
+            `minimum: 1`, `maximum: 4294967295`
+
+          - `x: integer`
+
+            `minimum: 0`, `maximum: 4294967295`
+
+          - `y: integer`
+
+            `minimum: 0`, `maximum: 4294967295`
+
+        - `size: optional object { height, width }  or null`
+
+          The output frame dimensions in pixels after cropping.
+
+          - `height: integer`
+
+            `minimum: 1`, `maximum: 4294967295`
+
+          - `width: integer`
+
+            `minimum: 1`, `maximum: 4294967295`
+
+      - `video_id: optional string or null`
+
+        The client video ID, 1 to 64 UTF-8 bytes.
+
+        `minLength: 1`, `maxLength: 64`
+
+    - `ResponseVideoMetadataCallOutputInput object { call_id, output, type, 2 more }`
+
+      Source video metadata or a diagnostic from a server metadata call.
+
+      - `call_id: string`
+
+        `minLength: 1`, `maxLength: 64`
+
+      - `output: ResponseVideoMetadataInput or string`
+
+        Properties of the source video.
+
+        - `ResponseVideoMetadataInput object { duration_seconds, has_audio, height, 2 more }`
+
+          Properties of the source video.
+
+          - `duration_seconds: number`
+
+            `exclusiveMinimum: 0`
+
+          - `has_audio: boolean`
+
+          - `height: integer`
+
+            `minimum: 1`, `maximum: 4294967295`
+
+          - `width: integer`
+
+            `minimum: 1`, `maximum: 4294967295`
+
+          - `source_fps: optional number or null`
+
+            The source frame rate. Required for client-executed metadata calls.
+
+            `exclusiveMinimum: 0`
+
+        - `string`
+
+          `minLength: 1`, `maxLength: 2000`
+
+      - `type: "video_metadata_call_output" (default: "video_metadata_call_output")`
+
+        - `"video_metadata_call_output"`
+
+      - `id: optional string or null`
+
+      - `execution: optional "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+    - `ResponseVideoReadCallOutputInput object { call_id, execution, output, 3 more }`
+
+      Media or a diagnostic supplied in response to a video read call.
+
+      - `call_id: string`
+
+        `minLength: 1`, `maxLength: 64`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `output: ResponseVideoMediaInput or string`
+
+        Return a diagnostic string if the requested media could not be read.
+
+        - `ResponseVideoMediaInput object { audio, frames }`
+
+          Timestamped frames and audio for a requested video interval.
+
+          - `audio: optional object { audio_url, start_seconds }  or null`
+
+            - `audio_url: string`
+
+              For a client read, supply one WAV or M4A recording at least 12.5 milliseconds long as an inline base64 data URL. When replaying a server read, pass back the original `audio/pcm` data URL unchanged. It contains mono 24 kHz PCM16 audio.
+
+              `pattern: ^\s*data:audio/(?:pcm|wav|wave|x-wav|mp4|m4a|x-m4a)(?:;[^;,=]+=[^;,]*)*;[Bb][Aa][Ss][Ee]64(?:;[^;,=]+=[^;,]*)*,\s*[A-Za-z0-9+/]`, `maxLength: 52428800`
+
+            - `start_seconds: number`
+
+              The recording's start time in source seconds. For a client-executed read, match the requested start. A server read may start at the first available sample.
+
+              `minimum: 0`
+
+          - `frames: optional array of object { image_url, timestamp_seconds }  or null`
+
+            Frames in strictly increasing timestamp order. For a client read, supply at least one frame if frames were requested. For a server read, replay the returned media unchanged. The requested interval may contain only audio or only frames, even when both were requested.
+
+            `maxItems: 16384`
+
+            - `image_url: string`
+
+              A PNG or JPEG frame as an inline base64 data URL. Each image may be up to 50 MiB before base64 encoding.
+
+              `pattern: ^\s*data:image/(?:png|jpeg)(?:;[^;,=]+=[^;,]*)*;[Bb][Aa][Ss][Ee]64(?:;[^;,=]+=[^;,]*)*,\s*[A-Za-z0-9+/]`, `maxLength: 1073741824`
+
+            - `timestamp_seconds: number`
+
+              The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
+
+              `minimum: 0`
+
+        - `string`
+
+          `minLength: 1`, `maxLength: 2000`
+
+      - `status: "completed" (default: "completed")`
+
+        The tool finished processing the call and returned media or a diagnostic.
+
+        - `"completed"`
+
+      - `type: "video_read_call_output" (default: "video_read_call_output")`
+
+        - `"video_read_call_output"`
+
+      - `id: optional string or null`
+
+    - `EasyInputMessage object { content, role, phase, type }`
+
+      A message input to the model with a role indicating instruction following
+      hierarchy. Instructions given with the `developer` or `system` role take
+      precedence over instructions given with the `user` role. Messages with the
+      `assistant` role are presumed to have been generated by the model in previous
+      interactions.
+
 - `instructions: optional string or null`
 
   A system (or developer) message inserted into the model's context.
@@ -4891,18 +8275,20 @@ Schema name: `ResponsesClientEventResponseCreate`
 
 - `model: optional ResponsesModel`
 
-  Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI
+  Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
   offers a wide range of models with different capabilities, performance
   characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
   to browse and compare available models.
 
   - `string`
 
-  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more`
+  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more`
 
     - `"gpt-6-astra"`
 
     - `"gpt-6.2-astra"`
+
+    - `"gpt-6.3-astra"`
 
     - `"gpt-6.1-sol"`
 
@@ -5084,7 +8470,7 @@ Schema name: `ResponsesClientEventResponseCreate`
 
     - `"gpt-3.5-turbo-16k-0613"`
 
-  - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+  - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
     - `"o1-pro"`
 
@@ -5139,6 +8525,12 @@ Schema name: `ResponsesClientEventResponseCreate`
     - `"gpt-6.2-astra-healthcare"`
 
     - `"gpt-6.2-sol-healthcare"`
+
+    - `"gpt-6.3-astra-healthcare"`
+
+    - `"gpt-6.1-terra-healthcare"`
+
+    - `"gpt-6-luna-healthcare"`
 
 - `moderation: optional object { model, policy }  or null`
 
@@ -5299,6 +8691,20 @@ Schema name: `ResponsesClientEventResponseCreate`
     value. See the
     [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning)
     for model-specific support.
+
+  - `experimental: optional object { persistent }`
+
+    Experimental reasoning capabilities.
+
+    - `persistent: optional object { deadline }`
+
+      To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+      - `deadline: "24h"`
+
+        Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+        - `"24h"`
 
   - `generate_summary: optional "auto" or "concise" or "detailed" or null`
 
@@ -5666,7 +9072,7 @@ Schema name: `ResponsesClientEventResponseCreate`
 
       - `"shell"`
 
-- `tools: optional array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+- `tools: optional array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 14 more`
 
   An array of tools the model may call while generating a response. You
   can specify which tool to use by setting the `tool_choice` parameter.
@@ -5830,7 +9236,7 @@ Schema name: `ResponsesClientEventResponseCreate`
 
       - `"computer_use_preview"`
 
-  - `WebSearch object { type, external_web_access, filters, 2 more }`
+  - `WebSearch object { type, external_web_access, filters, 4 more }`
 
     Search the Internet for sources related to the prompt. Learn more about the
     [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -5857,6 +9263,30 @@ Schema name: `ResponsesClientEventResponseCreate`
         Subdomains of the provided domains are allowed as well.
 
         Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+    - `image_settings: optional object { caption, max_results }`
+
+      Image settings applied to web search.
+
+      - `caption: optional boolean or null`
+
+        Whether to include captions for image results.
+
+      - `max_results: optional integer or null`
+
+        The maximum number of image results to return.
+
+        `minimum: 1`
+
+    - `search_content_types: optional array of "text" or "image"`
+
+      The content types to include in web search results.
+
+      `minItems: 1`
+
+      - `"text"`
+
+      - `"image"`
 
     - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -6126,6 +9556,14 @@ Schema name: `ResponsesClientEventResponseCreate`
       - `"direct"`
 
       - `"programmatic"`
+
+  - `Clock object { type }`
+
+    - `type: "clock" (default: "clock")`
+
+      The tool type. Always `clock`.
+
+      - `"clock"`
 
   - `ProgrammaticToolCalling object { type }`
 
@@ -6595,6 +10033,8 @@ Schema name: `ResponsesClientEventResponseCreate`
 
     - `search_content_types: optional array of "text" or "image"`
 
+      Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
       - `"text"`
 
       - `"image"`
@@ -6655,6 +10095,27 @@ Schema name: `ResponsesClientEventResponseCreate`
 
       - `"programmatic"`
 
+  - `VideoRead object { execution, type }`
+
+    Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+    Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+    For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+    The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+
+    - `execution: "client" or "server"`
+
+      Where to read the video source.
+
+      - `"client"`
+
+      - `"server"`
+
+    - `type: "video_read" (default: "video_read")`
+
+      The tool type. Always `video_read`.
+
+      - `"video_read"`
+
 - `top_logprobs: optional integer or null`
 
   An integer between 0 and 20 specifying the maximum number of most likely
@@ -6703,7 +10164,7 @@ Schema name: `ResponsesClientEventResponseCreate`
 {
   "type": "response.create",
   "stream_id": "agent_1",
-  "model": "gpt-6.2-astra",
+  "model": "gpt-6.3-astra",
   "input": "Say hello."
 }
 ```
@@ -7065,6 +10526,182 @@ Schema name: `ResponseSteerEvent`
       ]
     }
   ]
+}
+```
+
+<a id="content_part_buffer.create"></a>
+
+### content_part_buffer.create
+
+Create a temporary audio buffer on this connection and lane. Declare the actual
+source format and wait for `content_part_buffer.created` before appending.
+The buffer expires five minutes after creation or the last successful append.
+At most 16 buffers may be live on one connection. Live buffers and accepted
+in-flight buffered responses share a 64 MiB audio budget. Closing the connection
+discards its buffers. Each control event must fit within 512 KiB of JSON.
+
+#### Schema
+
+Schema name: `ResponseContentPartBufferCreateEvent`
+
+- `buffer_id: string`
+
+  The buffer identifier, scoped to this WebSocket connection and lane.
+
+  `minLength: 1`, `maxLength: 32`
+
+- `content: ResponseContentPartBufferAudio`
+
+  Declares the format of the audio that will be appended to a buffer. Encoded
+  chunks must concatenate into a single valid file; raw chunks must concatenate
+  into valid samples in the declared format.
+
+  - `format: ResponseInputAudioFormat`
+
+    Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+
+    - `EncodedAudioFormatParam object { type }`
+
+      A WAV, MP3, M4A, WebM, or Ogg container. Omit `sample_rate`; the container carries its audio metadata.
+
+      - `type: "audio/wav" or "audio/mpeg" or "audio/mp4" or 2 more`
+
+        - `"audio/wav"`
+
+        - `"audio/mpeg"`
+
+        - `"audio/mp4"`
+
+        - `"audio/webm"`
+
+        - `"audio/ogg"`
+
+    - `RawAudioFormatParam object { sample_rate, type }`
+
+      Headerless mono, signed 16-bit little-endian PCM. Declare the actual source sample rate.
+
+      - `sample_rate: integer`
+
+        Source sample rate in Hz, as an integer from 8,000 through 48,000.
+
+        `minimum: 8000`, `maximum: 48000`
+
+      - `type: "audio/pcm"`
+
+        - `"audio/pcm"`
+
+  - `type: "input_audio"`
+
+    - `"input_audio"`
+
+- `type: "content_part_buffer.create"`
+
+  - `"content_part_buffer.create"`
+
+- `stream_id: optional string`
+
+  The WebSocket lane. Omit this field to use the default lane.
+
+  `pattern: ^[A-Za-z0-9_.-]+$`, `minLength: 1`, `maxLength: 256`
+
+#### Example
+
+```json
+{
+  "type": "content_part_buffer.create",
+  "buffer_id": "x",
+  "stream_id": "stream_id",
+  "content": {
+    "type": "input_audio",
+    "format": {
+      "type": "audio/wav"
+    }
+  }
+}
+```
+
+<a id="content_part_buffer.append"></a>
+
+### content_part_buffer.append
+
+Append successive chunks of one recording in order. Encode each chunk
+independently as standard base64, without a data URL prefix, and wait for
+`content_part_buffer.appended` before appending again or creating a response.
+Each append is limited to 256 KiB of decoded audio and 512 KiB of control-event
+JSON. The complete clip must be at most 20 minutes and fit within the 50 MiB
+data URL limit after base64 encoding, including its prefix. Do not replay an
+append after an error or connection loss when acceptance is uncertain.
+
+#### Schema
+
+Schema name: `ResponseContentPartBufferAppendEvent`
+
+- `buffer_id: string`
+
+  The buffer identifier, scoped to this WebSocket connection and lane.
+
+  `minLength: 1`, `maxLength: 32`
+
+- `data: string`
+
+  Independently encoded standard base64 audio bytes, without a data URL prefix.
+
+  `minLength: 1`, `format: byte`
+
+- `type: "content_part_buffer.append"`
+
+  - `"content_part_buffer.append"`
+
+- `stream_id: optional string`
+
+  The WebSocket lane. Omit this field to use the default lane.
+
+  `pattern: ^[A-Za-z0-9_.-]+$`, `minLength: 1`, `maxLength: 256`
+
+#### Example
+
+```json
+{
+  "type": "content_part_buffer.append",
+  "buffer_id": "x",
+  "stream_id": "stream_id",
+  "data": "U3RhaW5sZXNzIHJvY2tz"
+}
+```
+
+<a id="content_part_buffer.delete"></a>
+
+### content_part_buffer.delete
+
+Discard a live, unused audio buffer on this connection and lane.
+
+#### Schema
+
+Schema name: `ResponseContentPartBufferDeleteEvent`
+
+- `buffer_id: string`
+
+  The buffer identifier, scoped to this WebSocket connection and lane.
+
+  `minLength: 1`, `maxLength: 32`
+
+- `type: "content_part_buffer.delete"`
+
+  - `"content_part_buffer.delete"`
+
+- `stream_id: optional string`
+
+  The WebSocket lane. Omit this field to use the default lane.
+
+  `pattern: ^[A-Za-z0-9_.-]+$`, `minLength: 1`, `maxLength: 256`
+
+#### Example
+
+```json
+{
+  "type": "content_part_buffer.delete",
+  "buffer_id": "x",
+  "stream_id": "stream_id"
 }
 ```
 
@@ -7749,7 +11386,7 @@ Emitted when an error occurs while processing a Responses WebSocket request.
 
 Schema name: `ResponseWsError`
 
-- `error: object { code, message, param, 3 more }`
+- `error: object { code, message, param, 4 more }`
 
   Details about the error.
 
@@ -7768,6 +11405,18 @@ Schema name: `ResponseWsError`
   - `type: string`
 
     The error type that was emitted.
+
+  - `details: optional object { buffer_id, expires_at }`
+
+    Optional context for a content buffer error.
+
+    - `buffer_id: optional string`
+
+      The affected buffer, when known.
+
+    - `expires_at: optional integer`
+
+      Unix expiration timestamp, present only if the buffer remains live.
 
   - `headers: optional map[string]`
 
@@ -7828,7 +11477,7 @@ Schema name: `ResponseWsError`
 - `stream_id: optional string`
 
   The WebSocket lane that emitted this event. This field is present when the
-  originating `response.create` event supplied a `stream_id`.
+  originating client event supplied a `stream_id`.
 
 #### Example
 
@@ -7843,6 +11492,168 @@ Schema name: `ResponseWsError`
     "message": "This WebSocket connection has reached its stream limit.",
     "param": "stream_id"
   }
+}
+```
+
+<a id="content_part_buffer.created"></a>
+
+### content_part_buffer.created
+
+Acknowledges buffer creation and reports its expiration time.
+
+#### Schema
+
+Schema name: `ResponseContentPartBufferCreatedEvent`
+
+- `buffer_id: string`
+
+  The buffer identifier, scoped to this WebSocket connection and lane.
+
+  `minLength: 1`, `maxLength: 32`
+
+- `content: ResponseContentPartBufferAudio`
+
+  Declares the format of the audio that will be appended to a buffer. Encoded
+  chunks must concatenate into a single valid file; raw chunks must concatenate
+  into valid samples in the declared format.
+
+  - `format: ResponseInputAudioFormat`
+
+    Audio format. For WAV, MP3, M4A, WebM, and Ogg, omit `sample_rate`. For raw PCM, use `audio/pcm` with an integer `sample_rate` from 8,000 to 48,000 Hz. Raw PCM must be mono, signed 16-bit little-endian.
+
+    - `EncodedAudioFormatParam object { type }`
+
+      A WAV, MP3, M4A, WebM, or Ogg container. Omit `sample_rate`; the container carries its audio metadata.
+
+      - `type: "audio/wav" or "audio/mpeg" or "audio/mp4" or 2 more`
+
+        - `"audio/wav"`
+
+        - `"audio/mpeg"`
+
+        - `"audio/mp4"`
+
+        - `"audio/webm"`
+
+        - `"audio/ogg"`
+
+    - `RawAudioFormatParam object { sample_rate, type }`
+
+      Headerless mono, signed 16-bit little-endian PCM. Declare the actual source sample rate.
+
+      - `sample_rate: integer`
+
+        Source sample rate in Hz, as an integer from 8,000 through 48,000.
+
+        `minimum: 8000`, `maximum: 48000`
+
+      - `type: "audio/pcm"`
+
+        - `"audio/pcm"`
+
+  - `type: "input_audio"`
+
+    - `"input_audio"`
+
+- `expires_at: integer`
+
+  Unix timestamp in seconds when this unused buffer expires.
+
+- `type: "content_part_buffer.created"`
+
+  - `"content_part_buffer.created"`
+
+- `stream_id: optional string`
+
+  The WebSocket lane. Omit this field to use the default lane.
+
+#### Example
+
+```json
+{
+  "type": "content_part_buffer.created",
+  "buffer_id": "x",
+  "stream_id": "stream_id",
+  "content": {
+    "type": "input_audio",
+    "format": {
+      "type": "audio/wav"
+    }
+  },
+  "expires_at": 0
+}
+```
+
+<a id="content_part_buffer.appended"></a>
+
+### content_part_buffer.appended
+
+Acknowledges an append and reports the refreshed expiration time.
+
+#### Schema
+
+Schema name: `ResponseContentPartBufferAppendedEvent`
+
+- `buffer_id: string`
+
+  The buffer identifier, scoped to this WebSocket connection and lane.
+
+  `minLength: 1`, `maxLength: 32`
+
+- `expires_at: integer`
+
+  Unix timestamp in seconds when this unused buffer expires.
+
+- `type: "content_part_buffer.appended"`
+
+  - `"content_part_buffer.appended"`
+
+- `stream_id: optional string`
+
+  The WebSocket lane. Omit this field to use the default lane.
+
+#### Example
+
+```json
+{
+  "type": "content_part_buffer.appended",
+  "buffer_id": "x",
+  "stream_id": "stream_id",
+  "expires_at": 0
+}
+```
+
+<a id="content_part_buffer.deleted"></a>
+
+### content_part_buffer.deleted
+
+Acknowledges deletion of an unused audio buffer.
+
+#### Schema
+
+Schema name: `ResponseContentPartBufferDeletedEvent`
+
+- `buffer_id: string`
+
+  The buffer identifier, scoped to this WebSocket connection and lane.
+
+  `minLength: 1`, `maxLength: 32`
+
+- `type: "content_part_buffer.deleted"`
+
+  - `"content_part_buffer.deleted"`
+
+- `stream_id: optional string`
+
+  The WebSocket lane. Omit this field to use the default lane.
+
+#### Example
+
+```json
+{
+  "type": "content_part_buffer.deleted",
+  "buffer_id": "x",
+  "stream_id": "stream_id"
 }
 ```
 
@@ -7995,7 +11806,7 @@ Schema name: `ResponseCreatedEvent`
 
     Details about why the response is incomplete.
 
-    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or "steered"`
+    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or 2 more`
 
       The reason why the response is incomplete. `steered` means
       the response stopped at a safe output boundary after a
@@ -8010,7 +11821,9 @@ Schema name: `ResponseCreatedEvent`
 
       - `"steered"`
 
-  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more or null`
+      - `"reasoning_deadline_exceeded"`
+
+  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more or null`
 
     A system (or developer) message inserted into the model's context.
 
@@ -8023,7 +11836,7 @@ Schema name: `ResponseCreatedEvent`
       A text input to the model, equivalent to a text input with the
       `developer` role.
 
-    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
       A list of one or many input items to the model, containing
       different content types.
@@ -8038,7 +11851,7 @@ Schema name: `ResponseCreatedEvent`
 
         - `content: string or ResponseInputMessageContentList`
 
-          Text, image, or audio input to the model, used to generate a response.
+          Text, image, or file input to the model, used to generate a response.
           Can also contain previous assistant responses.
 
           - `TextInput = string`
@@ -8867,7 +12680,7 @@ Schema name: `ResponseCreatedEvent`
 
           - `"incomplete"`
 
-      - `WebSearchCall object { id, status, type, action }`
+      - `WebSearchCall object { id, status, type, 2 more }`
 
         The results of a web search tool call. See the
         [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -8970,6 +12783,74 @@ Schema name: `ResponseCreatedEvent`
               The URL of the page searched for the pattern, when available.
 
               `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
       - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -9512,7 +13393,7 @@ Schema name: `ResponseCreatedEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -9539,6 +13420,30 @@ Schema name: `ResponseCreatedEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -10481,6 +14386,8 @@ Schema name: `ResponseCreatedEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -10583,7 +14490,7 @@ Schema name: `ResponseCreatedEvent`
 
           - `"developer"`
 
-        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: array of ReplayTool`
 
           A list of additional tools made available at this item.
 
@@ -10731,7 +14638,7 @@ Schema name: `ResponseCreatedEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -10758,6 +14665,30 @@ Schema name: `ResponseCreatedEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -11496,6 +15427,8 @@ Schema name: `ResponseCreatedEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -11581,9 +15514,9 @@ Schema name: `ResponseCreatedEvent`
 
           The unique ID of the configuration update item.
 
-        - `reasoning: optional object { effort }`
+        - `reasoning: optional object { effort, experimental }`
 
-          Updates to reasoning configuration. Only effort is supported.
+          Update the reasoning settings.
 
           - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -11603,6 +15536,18 @@ Schema name: `ResponseCreatedEvent`
             - `"xhigh"`
 
             - `"max"`
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
 
         - `text: optional object { format }`
 
@@ -11723,6 +15668,68 @@ Schema name: `ResponseCreatedEvent`
           - `"completed"`
 
           - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
 
       - `Compaction object { encrypted_content, type, id }`
 
@@ -12726,18 +16733,20 @@ Schema name: `ResponseCreatedEvent`
 
   - `model: ResponsesModel`
 
-    Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI
+    Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
     to browse and compare available models.
 
     - `string`
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more`
 
       - `"gpt-6-astra"`
 
       - `"gpt-6.2-astra"`
+
+      - `"gpt-6.3-astra"`
 
       - `"gpt-6.1-sol"`
 
@@ -12919,7 +16928,7 @@ Schema name: `ResponseCreatedEvent`
 
       - `"gpt-3.5-turbo-16k-0613"`
 
-    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
       - `"o1-pro"`
 
@@ -12974,6 +16983,12 @@ Schema name: `ResponseCreatedEvent`
       - `"gpt-6.2-astra-healthcare"`
 
       - `"gpt-6.2-sol-healthcare"`
+
+      - `"gpt-6.3-astra-healthcare"`
+
+      - `"gpt-6.1-terra-healthcare"`
+
+      - `"gpt-6-luna-healthcare"`
 
   - `object: "response"`
 
@@ -13224,7 +17239,7 @@ Schema name: `ResponseCreatedEvent`
 
         The namespace of the tool that produced the output.
 
-    - `WebSearchCall object { id, status, type, action }`
+    - `WebSearchCall object { id, status, type, 2 more }`
 
       The results of a web search tool call. See the
       [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -13327,6 +17342,74 @@ Schema name: `ResponseCreatedEvent`
             The URL of the page searched for the pattern, when available.
 
             `format: uri`
+
+      - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+        - `TextResult object { type, snippet, title, url }`
+
+          - `type: "text_result" (default: "text_result")`
+
+            - `"text_result"`
+
+          - `snippet: optional string`
+
+            The snippet of the webpage result.
+
+          - `title: optional string`
+
+            The title of the webpage result.
+
+          - `url: optional string`
+
+            The URL of the webpage result.
+
+            `format: uri`
+
+        - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+          - `caption: string or null`
+
+            An optional caption describing the image result.
+
+          - `image_url: string`
+
+            The canonical image URL for the result.
+
+            `format: uri`
+
+          - `source_website_url: string`
+
+            The source website that published the image.
+
+            `format: uri`
+
+          - `thumbnail_url: string or null`
+
+            An optional thumbnail URL for the image result.
+
+            `format: uri`
+
+          - `type: "image_result" (default: "image_result")`
+
+            The result type. Always `image_result`.
+
+            - `"image_result"`
+
+          - `image_height: optional integer`
+
+            Indexed original image height in pixels, when available. May differ from the current asset.
+
+          - `image_width: optional integer`
+
+            Indexed original image width in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_height: optional integer`
+
+            Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_width: optional integer`
+
+            Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
     - `ComputerCall object { id, call_id, pending_safety_checks, 4 more }`
 
@@ -13503,6 +17586,78 @@ Schema name: `ResponseCreatedEvent`
 
         - `"incomplete"`
 
+    - `ReasoningDeadline object { id, deadline, reason, type }`
+
+      The UTC deadline for the current turn of persistent reasoning.
+
+      - `id: string`
+
+      - `deadline: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `reason: "activated" or "turn_start" or "updated"`
+
+        `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+
+        - `"activated"`
+
+        - `"turn_start"`
+
+        - `"updated"`
+
+      - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+        - `"reasoning_deadline"`
+
+    - `CurrentTimeReminder object { id, current_time, type }`
+
+      A reminder of the current UTC time that the server supplied to the model.
+
+      - `id: string`
+
+      - `current_time: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+        - `"current_time_reminder"`
+
+    - `ClockCall object { id, call_id, type }`
+
+      A call to the hosted clock. The server provides the result automatically.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `type: "clock_call" (default: "clock_call")`
+
+        - `"clock_call"`
+
+    - `ClockCallOutput object { id, call_id, output, type }`
+
+      The UTC time returned by the hosted clock for the matching `call_id`.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `output: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "clock_call_output" (default: "clock_call_output")`
+
+        - `"clock_call_output"`
+
     - `Program object { id, call_id, code, 2 more }`
 
       - `id: string`
@@ -13625,7 +17780,7 @@ Schema name: `ResponseCreatedEvent`
 
         - `"incomplete"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The loaded tool definitions returned by tool search.
 
@@ -13633,970 +17788,61 @@ Schema name: `ResponseCreatedEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "tool_search_output" (default: "tool_search_output")`
 
@@ -14634,7 +17880,7 @@ Schema name: `ResponseCreatedEvent`
 
         - `"tool"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The additional tool definitions made available at this item.
 
@@ -14642,970 +17888,61 @@ Schema name: `ResponseCreatedEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "additional_tools" (default: "additional_tools")`
 
@@ -16489,6 +18826,182 @@ Schema name: `ResponseCreatedEvent`
 
         The identifier of the actor that created the item.
 
+    - `VideoMetadataCall object { id, call_id, execution, 3 more }`
+
+      A request to return the source video's metadata.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_metadata_call" (default: "video_metadata_call")`
+
+        - `"video_metadata_call"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `video_id: optional string`
+
+    - `VideoMetadataCallOutput object { id, call_id, execution, 2 more }`
+
+      Metadata returned in response to a video call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `output: ResponseVideoMetadata or string`
+
+        Properties of the source video.
+
+        - `ResponseVideoMetadata object { duration_seconds, has_audio, height, 2 more }`
+
+          Properties of the source video.
+
+          - `duration_seconds: number`
+
+          - `has_audio: boolean`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `source_fps: optional number`
+
+        - `string`
+
+      - `type: "video_metadata_call_output" (default: "video_metadata_call_output")`
+
+        - `"video_metadata_call_output"`
+
+    - `VideoReadCall object { id, call_id, status, 9 more }`
+
+      A request to read an interval of video.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call" (default: "video_read_call")`
+
+        - `"video_read_call"`
+
+      - `compression: optional number`
+
+      - `end_seconds: optional number`
+
+      - `execution: optional "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `frames: optional object { fps, crop, size }`
+
+        Frame sampling, resizing, and crop options for a video read.
+
+        - `fps: number`
+
+        - `crop: optional object { height, width, x, y }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `x: integer`
+
+          - `y: integer`
+
+        - `size: optional object { height, width }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+      - `modalities: optional array of "frames" or "audio"`
+
+        - `"frames"`
+
+        - `"audio"`
+
+      - `start_seconds: optional number`
+
+      - `video_id: optional string`
+
+    - `VideoReadCallOutput object { id, call_id, execution, 3 more }`
+
+      Frames, audio, or a diagnostic returned in response to a video read call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call_output" (default: "video_read_call_output")`
+
+        - `"video_read_call_output"`
+
+      - `output: optional ResponseVideoMedia or string`
+
+        Timestamped frames and audio for a requested video interval.
+
+        - `ResponseVideoMedia object { audio, frames }`
+
+          Timestamped frames and audio for a requested video interval.
+
+          - `audio: optional object { start_seconds, audio_url }`
+
+            - `start_seconds: number`
+
+            - `audio_url: optional string`
+
+          - `frames: optional array of object { timestamp_seconds, image_url }`
+
+            - `timestamp_seconds: number`
+
+            - `image_url: optional string`
+
+        - `string`
+
   - `parallel_tool_calls: boolean (default: true)`
 
     Whether to allow the model to run tool calls in parallel.
@@ -16670,7 +19183,7 @@ Schema name: `ResponseCreatedEvent`
 
         - `"shell"`
 
-  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 14 more`
 
     An array of tools the model may call while generating a response. You
     can specify which tool to use by setting the `tool_choice` parameter.
@@ -16834,7 +19347,7 @@ Schema name: `ResponseCreatedEvent`
 
         - `"computer_use_preview"`
 
-    - `WebSearch object { type, external_web_access, filters, 2 more }`
+    - `WebSearch object { type, external_web_access, filters, 4 more }`
 
       Search the Internet for sources related to the prompt. Learn more about the
       [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -16861,6 +19374,30 @@ Schema name: `ResponseCreatedEvent`
           Subdomains of the provided domains are allowed as well.
 
           Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+      - `image_settings: optional object { caption, max_results }`
+
+        Image settings applied to web search.
+
+        - `caption: optional boolean or null`
+
+          Whether to include captions for image results.
+
+        - `max_results: optional integer or null`
+
+          The maximum number of image results to return.
+
+          `minimum: 1`
+
+      - `search_content_types: optional array of "text" or "image"`
+
+        The content types to include in web search results.
+
+        `minItems: 1`
+
+        - `"text"`
+
+        - `"image"`
 
       - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -17130,6 +19667,14 @@ Schema name: `ResponseCreatedEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `Clock object { type }`
+
+      - `type: "clock" (default: "clock")`
+
+        The tool type. Always `clock`.
+
+        - `"clock"`
 
     - `ProgrammaticToolCalling object { type }`
 
@@ -17599,6 +20144,8 @@ Schema name: `ResponseCreatedEvent`
 
       - `search_content_types: optional array of "text" or "image"`
 
+        Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
         - `"text"`
 
         - `"image"`
@@ -17658,6 +20205,27 @@ Schema name: `ResponseCreatedEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `VideoRead object { execution, type }`
+
+      Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+      Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+      For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+      The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+
+      - `execution: "client" or "server"`
+
+        Where to read the video source.
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_read" (default: "video_read")`
+
+        The tool type. Always `video_read`.
+
+        - `"video_read"`
 
   - `top_p: number or null (default: 1)`
 
@@ -18005,82 +20573,71 @@ Schema name: `ResponseCreatedEvent`
 
     - `"24h"`
 
-  - `reasoning: optional Reasoning or null`
+  - `reasoning: optional object { context, effort, experimental, 3 more }  or null`
 
-    Configuration options for
-    [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
+    The reasoning settings used for this response.
 
-    - `context: optional "auto" or "current_turn" or "all_turns" or null`
-
-      Controls which reasoning items are rendered back to the model on later turns.
-      If omitted or set to `auto`, the model determines the context mode. The
-      `gpt-5.6` model family defaults to `all_turns`; earlier models default to
-      `current_turn`.
-
-      When returned on a response, this is the effective reasoning context mode
-      used for the response.
-
-      - `"auto"`
+    - `context: optional "current_turn" or "all_turns" or null`
 
       - `"current_turn"`
 
       - `"all_turns"`
 
-    - `effort: optional ReasoningEffort or null (default: "medium")`
+    - `effort: optional "none" or "minimal" or "low" or 4 more or null`
 
-      Constrains effort on reasoning for reasoning models. Currently supported
-      values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
-      Reducing reasoning effort can result in faster responses and fewer tokens
-      used on reasoning in a response. Not all reasoning models support every
-      value. See the
-      [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning)
-      for model-specific support.
+      The reasoning effort that was requested for the model, if specified.
 
-    - `generate_summary: optional "auto" or "concise" or "detailed" or null`
+      - `"none"`
 
-      **Deprecated:** use `summary` instead.
+      - `"minimal"`
 
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
+      - `"low"`
 
-      - `"auto"`
+      - `"medium"`
+
+      - `"high"`
+
+      - `"xhigh"`
+
+      - `"max"`
+
+    - `experimental: optional object { persistent }`
+
+      Experimental reasoning capabilities used for this response.
+
+      - `persistent: object { deadline }`
+
+        The active deadline setting is `"24h"`. The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+
+        - `deadline: "24h"`
+
+          - `"24h"`
+
+    - `generate_summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
 
+      - `"auto"`
+
     - `mode: optional string or "standard" or "pro"`
-
-      Controls the reasoning execution mode for the request.
-
-      When returned on a response, this is the effective execution mode.
 
       - `string`
 
       - `"standard" or "pro"`
 
-        Controls the reasoning execution mode for the request.
-
-        When returned on a response, this is the effective execution mode.
-
         - `"standard"`
 
         - `"pro"`
 
-    - `summary: optional "auto" or "concise" or "detailed" or null`
-
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
-
-      `concise` is supported for `computer-use-preview` models and all reasoning models after `gpt-5`.
-
-      - `"auto"`
+    - `summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
+
+      - `"auto"`
 
   - `safety_identifier: optional string or null`
 
@@ -18374,7 +20931,7 @@ Schema name: `ResponseCreatedEvent`
     "incomplete_details": null,
     "instructions": null,
     "max_output_tokens": null,
-    "model": "gpt-6.2-astra",
+    "model": "gpt-6.3-astra",
     "output": [],
     "parallel_tool_calls": true,
     "previous_response_id": null,
@@ -18541,7 +21098,7 @@ Schema name: `ResponseInProgressEvent`
 
     Details about why the response is incomplete.
 
-    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or "steered"`
+    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or 2 more`
 
       The reason why the response is incomplete. `steered` means
       the response stopped at a safe output boundary after a
@@ -18556,7 +21113,9 @@ Schema name: `ResponseInProgressEvent`
 
       - `"steered"`
 
-  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more or null`
+      - `"reasoning_deadline_exceeded"`
+
+  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more or null`
 
     A system (or developer) message inserted into the model's context.
 
@@ -18569,7 +21128,7 @@ Schema name: `ResponseInProgressEvent`
       A text input to the model, equivalent to a text input with the
       `developer` role.
 
-    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
       A list of one or many input items to the model, containing
       different content types.
@@ -18584,7 +21143,7 @@ Schema name: `ResponseInProgressEvent`
 
         - `content: string or ResponseInputMessageContentList`
 
-          Text, image, or audio input to the model, used to generate a response.
+          Text, image, or file input to the model, used to generate a response.
           Can also contain previous assistant responses.
 
           - `TextInput = string`
@@ -19413,7 +21972,7 @@ Schema name: `ResponseInProgressEvent`
 
           - `"incomplete"`
 
-      - `WebSearchCall object { id, status, type, action }`
+      - `WebSearchCall object { id, status, type, 2 more }`
 
         The results of a web search tool call. See the
         [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -19516,6 +22075,74 @@ Schema name: `ResponseInProgressEvent`
               The URL of the page searched for the pattern, when available.
 
               `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
       - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -20058,7 +22685,7 @@ Schema name: `ResponseInProgressEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -20085,6 +22712,30 @@ Schema name: `ResponseInProgressEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -21027,6 +23678,8 @@ Schema name: `ResponseInProgressEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -21129,7 +23782,7 @@ Schema name: `ResponseInProgressEvent`
 
           - `"developer"`
 
-        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: array of ReplayTool`
 
           A list of additional tools made available at this item.
 
@@ -21277,7 +23930,7 @@ Schema name: `ResponseInProgressEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -21304,6 +23957,30 @@ Schema name: `ResponseInProgressEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -22042,6 +24719,8 @@ Schema name: `ResponseInProgressEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -22127,9 +24806,9 @@ Schema name: `ResponseInProgressEvent`
 
           The unique ID of the configuration update item.
 
-        - `reasoning: optional object { effort }`
+        - `reasoning: optional object { effort, experimental }`
 
-          Updates to reasoning configuration. Only effort is supported.
+          Update the reasoning settings.
 
           - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -22149,6 +24828,18 @@ Schema name: `ResponseInProgressEvent`
             - `"xhigh"`
 
             - `"max"`
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
 
         - `text: optional object { format }`
 
@@ -22269,6 +24960,68 @@ Schema name: `ResponseInProgressEvent`
           - `"completed"`
 
           - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
 
       - `Compaction object { encrypted_content, type, id }`
 
@@ -23272,18 +26025,20 @@ Schema name: `ResponseInProgressEvent`
 
   - `model: ResponsesModel`
 
-    Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI
+    Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
     to browse and compare available models.
 
     - `string`
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more`
 
       - `"gpt-6-astra"`
 
       - `"gpt-6.2-astra"`
+
+      - `"gpt-6.3-astra"`
 
       - `"gpt-6.1-sol"`
 
@@ -23465,7 +26220,7 @@ Schema name: `ResponseInProgressEvent`
 
       - `"gpt-3.5-turbo-16k-0613"`
 
-    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
       - `"o1-pro"`
 
@@ -23520,6 +26275,12 @@ Schema name: `ResponseInProgressEvent`
       - `"gpt-6.2-astra-healthcare"`
 
       - `"gpt-6.2-sol-healthcare"`
+
+      - `"gpt-6.3-astra-healthcare"`
+
+      - `"gpt-6.1-terra-healthcare"`
+
+      - `"gpt-6-luna-healthcare"`
 
   - `object: "response"`
 
@@ -23770,7 +26531,7 @@ Schema name: `ResponseInProgressEvent`
 
         The namespace of the tool that produced the output.
 
-    - `WebSearchCall object { id, status, type, action }`
+    - `WebSearchCall object { id, status, type, 2 more }`
 
       The results of a web search tool call. See the
       [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -23873,6 +26634,74 @@ Schema name: `ResponseInProgressEvent`
             The URL of the page searched for the pattern, when available.
 
             `format: uri`
+
+      - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+        - `TextResult object { type, snippet, title, url }`
+
+          - `type: "text_result" (default: "text_result")`
+
+            - `"text_result"`
+
+          - `snippet: optional string`
+
+            The snippet of the webpage result.
+
+          - `title: optional string`
+
+            The title of the webpage result.
+
+          - `url: optional string`
+
+            The URL of the webpage result.
+
+            `format: uri`
+
+        - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+          - `caption: string or null`
+
+            An optional caption describing the image result.
+
+          - `image_url: string`
+
+            The canonical image URL for the result.
+
+            `format: uri`
+
+          - `source_website_url: string`
+
+            The source website that published the image.
+
+            `format: uri`
+
+          - `thumbnail_url: string or null`
+
+            An optional thumbnail URL for the image result.
+
+            `format: uri`
+
+          - `type: "image_result" (default: "image_result")`
+
+            The result type. Always `image_result`.
+
+            - `"image_result"`
+
+          - `image_height: optional integer`
+
+            Indexed original image height in pixels, when available. May differ from the current asset.
+
+          - `image_width: optional integer`
+
+            Indexed original image width in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_height: optional integer`
+
+            Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_width: optional integer`
+
+            Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
     - `ComputerCall object { id, call_id, pending_safety_checks, 4 more }`
 
@@ -24049,6 +26878,78 @@ Schema name: `ResponseInProgressEvent`
 
         - `"incomplete"`
 
+    - `ReasoningDeadline object { id, deadline, reason, type }`
+
+      The UTC deadline for the current turn of persistent reasoning.
+
+      - `id: string`
+
+      - `deadline: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `reason: "activated" or "turn_start" or "updated"`
+
+        `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+
+        - `"activated"`
+
+        - `"turn_start"`
+
+        - `"updated"`
+
+      - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+        - `"reasoning_deadline"`
+
+    - `CurrentTimeReminder object { id, current_time, type }`
+
+      A reminder of the current UTC time that the server supplied to the model.
+
+      - `id: string`
+
+      - `current_time: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+        - `"current_time_reminder"`
+
+    - `ClockCall object { id, call_id, type }`
+
+      A call to the hosted clock. The server provides the result automatically.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `type: "clock_call" (default: "clock_call")`
+
+        - `"clock_call"`
+
+    - `ClockCallOutput object { id, call_id, output, type }`
+
+      The UTC time returned by the hosted clock for the matching `call_id`.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `output: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "clock_call_output" (default: "clock_call_output")`
+
+        - `"clock_call_output"`
+
     - `Program object { id, call_id, code, 2 more }`
 
       - `id: string`
@@ -24171,7 +27072,7 @@ Schema name: `ResponseInProgressEvent`
 
         - `"incomplete"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The loaded tool definitions returned by tool search.
 
@@ -24179,970 +27080,61 @@ Schema name: `ResponseInProgressEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "tool_search_output" (default: "tool_search_output")`
 
@@ -25180,7 +27172,7 @@ Schema name: `ResponseInProgressEvent`
 
         - `"tool"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The additional tool definitions made available at this item.
 
@@ -25188,970 +27180,61 @@ Schema name: `ResponseInProgressEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "additional_tools" (default: "additional_tools")`
 
@@ -27035,6 +28118,182 @@ Schema name: `ResponseInProgressEvent`
 
         The identifier of the actor that created the item.
 
+    - `VideoMetadataCall object { id, call_id, execution, 3 more }`
+
+      A request to return the source video's metadata.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_metadata_call" (default: "video_metadata_call")`
+
+        - `"video_metadata_call"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `video_id: optional string`
+
+    - `VideoMetadataCallOutput object { id, call_id, execution, 2 more }`
+
+      Metadata returned in response to a video call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `output: ResponseVideoMetadata or string`
+
+        Properties of the source video.
+
+        - `ResponseVideoMetadata object { duration_seconds, has_audio, height, 2 more }`
+
+          Properties of the source video.
+
+          - `duration_seconds: number`
+
+          - `has_audio: boolean`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `source_fps: optional number`
+
+        - `string`
+
+      - `type: "video_metadata_call_output" (default: "video_metadata_call_output")`
+
+        - `"video_metadata_call_output"`
+
+    - `VideoReadCall object { id, call_id, status, 9 more }`
+
+      A request to read an interval of video.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call" (default: "video_read_call")`
+
+        - `"video_read_call"`
+
+      - `compression: optional number`
+
+      - `end_seconds: optional number`
+
+      - `execution: optional "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `frames: optional object { fps, crop, size }`
+
+        Frame sampling, resizing, and crop options for a video read.
+
+        - `fps: number`
+
+        - `crop: optional object { height, width, x, y }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `x: integer`
+
+          - `y: integer`
+
+        - `size: optional object { height, width }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+      - `modalities: optional array of "frames" or "audio"`
+
+        - `"frames"`
+
+        - `"audio"`
+
+      - `start_seconds: optional number`
+
+      - `video_id: optional string`
+
+    - `VideoReadCallOutput object { id, call_id, execution, 3 more }`
+
+      Frames, audio, or a diagnostic returned in response to a video read call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call_output" (default: "video_read_call_output")`
+
+        - `"video_read_call_output"`
+
+      - `output: optional ResponseVideoMedia or string`
+
+        Timestamped frames and audio for a requested video interval.
+
+        - `ResponseVideoMedia object { audio, frames }`
+
+          Timestamped frames and audio for a requested video interval.
+
+          - `audio: optional object { start_seconds, audio_url }`
+
+            - `start_seconds: number`
+
+            - `audio_url: optional string`
+
+          - `frames: optional array of object { timestamp_seconds, image_url }`
+
+            - `timestamp_seconds: number`
+
+            - `image_url: optional string`
+
+        - `string`
+
   - `parallel_tool_calls: boolean (default: true)`
 
     Whether to allow the model to run tool calls in parallel.
@@ -27216,7 +28475,7 @@ Schema name: `ResponseInProgressEvent`
 
         - `"shell"`
 
-  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 14 more`
 
     An array of tools the model may call while generating a response. You
     can specify which tool to use by setting the `tool_choice` parameter.
@@ -27380,7 +28639,7 @@ Schema name: `ResponseInProgressEvent`
 
         - `"computer_use_preview"`
 
-    - `WebSearch object { type, external_web_access, filters, 2 more }`
+    - `WebSearch object { type, external_web_access, filters, 4 more }`
 
       Search the Internet for sources related to the prompt. Learn more about the
       [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -27407,6 +28666,30 @@ Schema name: `ResponseInProgressEvent`
           Subdomains of the provided domains are allowed as well.
 
           Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+      - `image_settings: optional object { caption, max_results }`
+
+        Image settings applied to web search.
+
+        - `caption: optional boolean or null`
+
+          Whether to include captions for image results.
+
+        - `max_results: optional integer or null`
+
+          The maximum number of image results to return.
+
+          `minimum: 1`
+
+      - `search_content_types: optional array of "text" or "image"`
+
+        The content types to include in web search results.
+
+        `minItems: 1`
+
+        - `"text"`
+
+        - `"image"`
 
       - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -27676,6 +28959,14 @@ Schema name: `ResponseInProgressEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `Clock object { type }`
+
+      - `type: "clock" (default: "clock")`
+
+        The tool type. Always `clock`.
+
+        - `"clock"`
 
     - `ProgrammaticToolCalling object { type }`
 
@@ -28145,6 +29436,8 @@ Schema name: `ResponseInProgressEvent`
 
       - `search_content_types: optional array of "text" or "image"`
 
+        Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
         - `"text"`
 
         - `"image"`
@@ -28204,6 +29497,27 @@ Schema name: `ResponseInProgressEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `VideoRead object { execution, type }`
+
+      Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+      Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+      For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+      The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+
+      - `execution: "client" or "server"`
+
+        Where to read the video source.
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_read" (default: "video_read")`
+
+        The tool type. Always `video_read`.
+
+        - `"video_read"`
 
   - `top_p: number or null (default: 1)`
 
@@ -28551,82 +29865,71 @@ Schema name: `ResponseInProgressEvent`
 
     - `"24h"`
 
-  - `reasoning: optional Reasoning or null`
+  - `reasoning: optional object { context, effort, experimental, 3 more }  or null`
 
-    Configuration options for
-    [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
+    The reasoning settings used for this response.
 
-    - `context: optional "auto" or "current_turn" or "all_turns" or null`
-
-      Controls which reasoning items are rendered back to the model on later turns.
-      If omitted or set to `auto`, the model determines the context mode. The
-      `gpt-5.6` model family defaults to `all_turns`; earlier models default to
-      `current_turn`.
-
-      When returned on a response, this is the effective reasoning context mode
-      used for the response.
-
-      - `"auto"`
+    - `context: optional "current_turn" or "all_turns" or null`
 
       - `"current_turn"`
 
       - `"all_turns"`
 
-    - `effort: optional ReasoningEffort or null (default: "medium")`
+    - `effort: optional "none" or "minimal" or "low" or 4 more or null`
 
-      Constrains effort on reasoning for reasoning models. Currently supported
-      values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
-      Reducing reasoning effort can result in faster responses and fewer tokens
-      used on reasoning in a response. Not all reasoning models support every
-      value. See the
-      [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning)
-      for model-specific support.
+      The reasoning effort that was requested for the model, if specified.
 
-    - `generate_summary: optional "auto" or "concise" or "detailed" or null`
+      - `"none"`
 
-      **Deprecated:** use `summary` instead.
+      - `"minimal"`
 
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
+      - `"low"`
 
-      - `"auto"`
+      - `"medium"`
+
+      - `"high"`
+
+      - `"xhigh"`
+
+      - `"max"`
+
+    - `experimental: optional object { persistent }`
+
+      Experimental reasoning capabilities used for this response.
+
+      - `persistent: object { deadline }`
+
+        The active deadline setting is `"24h"`. The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+
+        - `deadline: "24h"`
+
+          - `"24h"`
+
+    - `generate_summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
 
+      - `"auto"`
+
     - `mode: optional string or "standard" or "pro"`
-
-      Controls the reasoning execution mode for the request.
-
-      When returned on a response, this is the effective execution mode.
 
       - `string`
 
       - `"standard" or "pro"`
 
-        Controls the reasoning execution mode for the request.
-
-        When returned on a response, this is the effective execution mode.
-
         - `"standard"`
 
         - `"pro"`
 
-    - `summary: optional "auto" or "concise" or "detailed" or null`
-
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
-
-      `concise` is supported for `computer-use-preview` models and all reasoning models after `gpt-5`.
-
-      - `"auto"`
+    - `summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
+
+      - `"auto"`
 
   - `safety_identifier: optional string or null`
 
@@ -28920,7 +30223,7 @@ Schema name: `ResponseInProgressEvent`
     "incomplete_details": null,
     "instructions": null,
     "max_output_tokens": null,
-    "model": "gpt-6.2-astra",
+    "model": "gpt-6.3-astra",
     "output": [],
     "parallel_tool_calls": true,
     "previous_response_id": null,
@@ -29087,7 +30390,7 @@ Schema name: `ResponseCompletedEvent`
 
     Details about why the response is incomplete.
 
-    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or "steered"`
+    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or 2 more`
 
       The reason why the response is incomplete. `steered` means
       the response stopped at a safe output boundary after a
@@ -29102,7 +30405,9 @@ Schema name: `ResponseCompletedEvent`
 
       - `"steered"`
 
-  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more or null`
+      - `"reasoning_deadline_exceeded"`
+
+  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more or null`
 
     A system (or developer) message inserted into the model's context.
 
@@ -29115,7 +30420,7 @@ Schema name: `ResponseCompletedEvent`
       A text input to the model, equivalent to a text input with the
       `developer` role.
 
-    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
       A list of one or many input items to the model, containing
       different content types.
@@ -29130,7 +30435,7 @@ Schema name: `ResponseCompletedEvent`
 
         - `content: string or ResponseInputMessageContentList`
 
-          Text, image, or audio input to the model, used to generate a response.
+          Text, image, or file input to the model, used to generate a response.
           Can also contain previous assistant responses.
 
           - `TextInput = string`
@@ -29959,7 +31264,7 @@ Schema name: `ResponseCompletedEvent`
 
           - `"incomplete"`
 
-      - `WebSearchCall object { id, status, type, action }`
+      - `WebSearchCall object { id, status, type, 2 more }`
 
         The results of a web search tool call. See the
         [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -30062,6 +31367,74 @@ Schema name: `ResponseCompletedEvent`
               The URL of the page searched for the pattern, when available.
 
               `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
       - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -30604,7 +31977,7 @@ Schema name: `ResponseCompletedEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -30631,6 +32004,30 @@ Schema name: `ResponseCompletedEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -31573,6 +32970,8 @@ Schema name: `ResponseCompletedEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -31675,7 +33074,7 @@ Schema name: `ResponseCompletedEvent`
 
           - `"developer"`
 
-        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: array of ReplayTool`
 
           A list of additional tools made available at this item.
 
@@ -31823,7 +33222,7 @@ Schema name: `ResponseCompletedEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -31850,6 +33249,30 @@ Schema name: `ResponseCompletedEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -32588,6 +34011,8 @@ Schema name: `ResponseCompletedEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -32673,9 +34098,9 @@ Schema name: `ResponseCompletedEvent`
 
           The unique ID of the configuration update item.
 
-        - `reasoning: optional object { effort }`
+        - `reasoning: optional object { effort, experimental }`
 
-          Updates to reasoning configuration. Only effort is supported.
+          Update the reasoning settings.
 
           - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -32695,6 +34120,18 @@ Schema name: `ResponseCompletedEvent`
             - `"xhigh"`
 
             - `"max"`
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
 
         - `text: optional object { format }`
 
@@ -32815,6 +34252,68 @@ Schema name: `ResponseCompletedEvent`
           - `"completed"`
 
           - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
 
       - `Compaction object { encrypted_content, type, id }`
 
@@ -33818,18 +35317,20 @@ Schema name: `ResponseCompletedEvent`
 
   - `model: ResponsesModel`
 
-    Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI
+    Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
     to browse and compare available models.
 
     - `string`
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more`
 
       - `"gpt-6-astra"`
 
       - `"gpt-6.2-astra"`
+
+      - `"gpt-6.3-astra"`
 
       - `"gpt-6.1-sol"`
 
@@ -34011,7 +35512,7 @@ Schema name: `ResponseCompletedEvent`
 
       - `"gpt-3.5-turbo-16k-0613"`
 
-    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
       - `"o1-pro"`
 
@@ -34066,6 +35567,12 @@ Schema name: `ResponseCompletedEvent`
       - `"gpt-6.2-astra-healthcare"`
 
       - `"gpt-6.2-sol-healthcare"`
+
+      - `"gpt-6.3-astra-healthcare"`
+
+      - `"gpt-6.1-terra-healthcare"`
+
+      - `"gpt-6-luna-healthcare"`
 
   - `object: "response"`
 
@@ -34316,7 +35823,7 @@ Schema name: `ResponseCompletedEvent`
 
         The namespace of the tool that produced the output.
 
-    - `WebSearchCall object { id, status, type, action }`
+    - `WebSearchCall object { id, status, type, 2 more }`
 
       The results of a web search tool call. See the
       [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -34419,6 +35926,74 @@ Schema name: `ResponseCompletedEvent`
             The URL of the page searched for the pattern, when available.
 
             `format: uri`
+
+      - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+        - `TextResult object { type, snippet, title, url }`
+
+          - `type: "text_result" (default: "text_result")`
+
+            - `"text_result"`
+
+          - `snippet: optional string`
+
+            The snippet of the webpage result.
+
+          - `title: optional string`
+
+            The title of the webpage result.
+
+          - `url: optional string`
+
+            The URL of the webpage result.
+
+            `format: uri`
+
+        - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+          - `caption: string or null`
+
+            An optional caption describing the image result.
+
+          - `image_url: string`
+
+            The canonical image URL for the result.
+
+            `format: uri`
+
+          - `source_website_url: string`
+
+            The source website that published the image.
+
+            `format: uri`
+
+          - `thumbnail_url: string or null`
+
+            An optional thumbnail URL for the image result.
+
+            `format: uri`
+
+          - `type: "image_result" (default: "image_result")`
+
+            The result type. Always `image_result`.
+
+            - `"image_result"`
+
+          - `image_height: optional integer`
+
+            Indexed original image height in pixels, when available. May differ from the current asset.
+
+          - `image_width: optional integer`
+
+            Indexed original image width in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_height: optional integer`
+
+            Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_width: optional integer`
+
+            Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
     - `ComputerCall object { id, call_id, pending_safety_checks, 4 more }`
 
@@ -34595,6 +36170,78 @@ Schema name: `ResponseCompletedEvent`
 
         - `"incomplete"`
 
+    - `ReasoningDeadline object { id, deadline, reason, type }`
+
+      The UTC deadline for the current turn of persistent reasoning.
+
+      - `id: string`
+
+      - `deadline: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `reason: "activated" or "turn_start" or "updated"`
+
+        `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+
+        - `"activated"`
+
+        - `"turn_start"`
+
+        - `"updated"`
+
+      - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+        - `"reasoning_deadline"`
+
+    - `CurrentTimeReminder object { id, current_time, type }`
+
+      A reminder of the current UTC time that the server supplied to the model.
+
+      - `id: string`
+
+      - `current_time: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+        - `"current_time_reminder"`
+
+    - `ClockCall object { id, call_id, type }`
+
+      A call to the hosted clock. The server provides the result automatically.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `type: "clock_call" (default: "clock_call")`
+
+        - `"clock_call"`
+
+    - `ClockCallOutput object { id, call_id, output, type }`
+
+      The UTC time returned by the hosted clock for the matching `call_id`.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `output: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "clock_call_output" (default: "clock_call_output")`
+
+        - `"clock_call_output"`
+
     - `Program object { id, call_id, code, 2 more }`
 
       - `id: string`
@@ -34717,7 +36364,7 @@ Schema name: `ResponseCompletedEvent`
 
         - `"incomplete"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The loaded tool definitions returned by tool search.
 
@@ -34725,970 +36372,61 @@ Schema name: `ResponseCompletedEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "tool_search_output" (default: "tool_search_output")`
 
@@ -35726,7 +36464,7 @@ Schema name: `ResponseCompletedEvent`
 
         - `"tool"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The additional tool definitions made available at this item.
 
@@ -35734,970 +36472,61 @@ Schema name: `ResponseCompletedEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "additional_tools" (default: "additional_tools")`
 
@@ -37581,6 +37410,182 @@ Schema name: `ResponseCompletedEvent`
 
         The identifier of the actor that created the item.
 
+    - `VideoMetadataCall object { id, call_id, execution, 3 more }`
+
+      A request to return the source video's metadata.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_metadata_call" (default: "video_metadata_call")`
+
+        - `"video_metadata_call"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `video_id: optional string`
+
+    - `VideoMetadataCallOutput object { id, call_id, execution, 2 more }`
+
+      Metadata returned in response to a video call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `output: ResponseVideoMetadata or string`
+
+        Properties of the source video.
+
+        - `ResponseVideoMetadata object { duration_seconds, has_audio, height, 2 more }`
+
+          Properties of the source video.
+
+          - `duration_seconds: number`
+
+          - `has_audio: boolean`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `source_fps: optional number`
+
+        - `string`
+
+      - `type: "video_metadata_call_output" (default: "video_metadata_call_output")`
+
+        - `"video_metadata_call_output"`
+
+    - `VideoReadCall object { id, call_id, status, 9 more }`
+
+      A request to read an interval of video.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call" (default: "video_read_call")`
+
+        - `"video_read_call"`
+
+      - `compression: optional number`
+
+      - `end_seconds: optional number`
+
+      - `execution: optional "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `frames: optional object { fps, crop, size }`
+
+        Frame sampling, resizing, and crop options for a video read.
+
+        - `fps: number`
+
+        - `crop: optional object { height, width, x, y }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `x: integer`
+
+          - `y: integer`
+
+        - `size: optional object { height, width }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+      - `modalities: optional array of "frames" or "audio"`
+
+        - `"frames"`
+
+        - `"audio"`
+
+      - `start_seconds: optional number`
+
+      - `video_id: optional string`
+
+    - `VideoReadCallOutput object { id, call_id, execution, 3 more }`
+
+      Frames, audio, or a diagnostic returned in response to a video read call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call_output" (default: "video_read_call_output")`
+
+        - `"video_read_call_output"`
+
+      - `output: optional ResponseVideoMedia or string`
+
+        Timestamped frames and audio for a requested video interval.
+
+        - `ResponseVideoMedia object { audio, frames }`
+
+          Timestamped frames and audio for a requested video interval.
+
+          - `audio: optional object { start_seconds, audio_url }`
+
+            - `start_seconds: number`
+
+            - `audio_url: optional string`
+
+          - `frames: optional array of object { timestamp_seconds, image_url }`
+
+            - `timestamp_seconds: number`
+
+            - `image_url: optional string`
+
+        - `string`
+
   - `parallel_tool_calls: boolean (default: true)`
 
     Whether to allow the model to run tool calls in parallel.
@@ -37762,7 +37767,7 @@ Schema name: `ResponseCompletedEvent`
 
         - `"shell"`
 
-  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 14 more`
 
     An array of tools the model may call while generating a response. You
     can specify which tool to use by setting the `tool_choice` parameter.
@@ -37926,7 +37931,7 @@ Schema name: `ResponseCompletedEvent`
 
         - `"computer_use_preview"`
 
-    - `WebSearch object { type, external_web_access, filters, 2 more }`
+    - `WebSearch object { type, external_web_access, filters, 4 more }`
 
       Search the Internet for sources related to the prompt. Learn more about the
       [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -37953,6 +37958,30 @@ Schema name: `ResponseCompletedEvent`
           Subdomains of the provided domains are allowed as well.
 
           Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+      - `image_settings: optional object { caption, max_results }`
+
+        Image settings applied to web search.
+
+        - `caption: optional boolean or null`
+
+          Whether to include captions for image results.
+
+        - `max_results: optional integer or null`
+
+          The maximum number of image results to return.
+
+          `minimum: 1`
+
+      - `search_content_types: optional array of "text" or "image"`
+
+        The content types to include in web search results.
+
+        `minItems: 1`
+
+        - `"text"`
+
+        - `"image"`
 
       - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -38222,6 +38251,14 @@ Schema name: `ResponseCompletedEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `Clock object { type }`
+
+      - `type: "clock" (default: "clock")`
+
+        The tool type. Always `clock`.
+
+        - `"clock"`
 
     - `ProgrammaticToolCalling object { type }`
 
@@ -38691,6 +38728,8 @@ Schema name: `ResponseCompletedEvent`
 
       - `search_content_types: optional array of "text" or "image"`
 
+        Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
         - `"text"`
 
         - `"image"`
@@ -38750,6 +38789,27 @@ Schema name: `ResponseCompletedEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `VideoRead object { execution, type }`
+
+      Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+      Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+      For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+      The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+
+      - `execution: "client" or "server"`
+
+        Where to read the video source.
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_read" (default: "video_read")`
+
+        The tool type. Always `video_read`.
+
+        - `"video_read"`
 
   - `top_p: number or null (default: 1)`
 
@@ -39097,82 +39157,71 @@ Schema name: `ResponseCompletedEvent`
 
     - `"24h"`
 
-  - `reasoning: optional Reasoning or null`
+  - `reasoning: optional object { context, effort, experimental, 3 more }  or null`
 
-    Configuration options for
-    [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
+    The reasoning settings used for this response.
 
-    - `context: optional "auto" or "current_turn" or "all_turns" or null`
-
-      Controls which reasoning items are rendered back to the model on later turns.
-      If omitted or set to `auto`, the model determines the context mode. The
-      `gpt-5.6` model family defaults to `all_turns`; earlier models default to
-      `current_turn`.
-
-      When returned on a response, this is the effective reasoning context mode
-      used for the response.
-
-      - `"auto"`
+    - `context: optional "current_turn" or "all_turns" or null`
 
       - `"current_turn"`
 
       - `"all_turns"`
 
-    - `effort: optional ReasoningEffort or null (default: "medium")`
+    - `effort: optional "none" or "minimal" or "low" or 4 more or null`
 
-      Constrains effort on reasoning for reasoning models. Currently supported
-      values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
-      Reducing reasoning effort can result in faster responses and fewer tokens
-      used on reasoning in a response. Not all reasoning models support every
-      value. See the
-      [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning)
-      for model-specific support.
+      The reasoning effort that was requested for the model, if specified.
 
-    - `generate_summary: optional "auto" or "concise" or "detailed" or null`
+      - `"none"`
 
-      **Deprecated:** use `summary` instead.
+      - `"minimal"`
 
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
+      - `"low"`
 
-      - `"auto"`
+      - `"medium"`
+
+      - `"high"`
+
+      - `"xhigh"`
+
+      - `"max"`
+
+    - `experimental: optional object { persistent }`
+
+      Experimental reasoning capabilities used for this response.
+
+      - `persistent: object { deadline }`
+
+        The active deadline setting is `"24h"`. The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+
+        - `deadline: "24h"`
+
+          - `"24h"`
+
+    - `generate_summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
 
+      - `"auto"`
+
     - `mode: optional string or "standard" or "pro"`
-
-      Controls the reasoning execution mode for the request.
-
-      When returned on a response, this is the effective execution mode.
 
       - `string`
 
       - `"standard" or "pro"`
 
-        Controls the reasoning execution mode for the request.
-
-        When returned on a response, this is the effective execution mode.
-
         - `"standard"`
 
         - `"pro"`
 
-    - `summary: optional "auto" or "concise" or "detailed" or null`
-
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
-
-      `concise` is supported for `computer-use-preview` models and all reasoning models after `gpt-5`.
-
-      - `"auto"`
+    - `summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
+
+      - `"auto"`
 
   - `safety_identifier: optional string or null`
 
@@ -39467,7 +39516,7 @@ Schema name: `ResponseCompletedEvent`
     "input": [],
     "instructions": null,
     "max_output_tokens": null,
-    "model": "gpt-6.2-astra",
+    "model": "gpt-6.3-astra",
     "output": [
       {
         "id": "msg_123",
@@ -39657,7 +39706,7 @@ Schema name: `ResponseFailedEvent`
 
     Details about why the response is incomplete.
 
-    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or "steered"`
+    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or 2 more`
 
       The reason why the response is incomplete. `steered` means
       the response stopped at a safe output boundary after a
@@ -39672,7 +39721,9 @@ Schema name: `ResponseFailedEvent`
 
       - `"steered"`
 
-  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more or null`
+      - `"reasoning_deadline_exceeded"`
+
+  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more or null`
 
     A system (or developer) message inserted into the model's context.
 
@@ -39685,7 +39736,7 @@ Schema name: `ResponseFailedEvent`
       A text input to the model, equivalent to a text input with the
       `developer` role.
 
-    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
       A list of one or many input items to the model, containing
       different content types.
@@ -39700,7 +39751,7 @@ Schema name: `ResponseFailedEvent`
 
         - `content: string or ResponseInputMessageContentList`
 
-          Text, image, or audio input to the model, used to generate a response.
+          Text, image, or file input to the model, used to generate a response.
           Can also contain previous assistant responses.
 
           - `TextInput = string`
@@ -40529,7 +40580,7 @@ Schema name: `ResponseFailedEvent`
 
           - `"incomplete"`
 
-      - `WebSearchCall object { id, status, type, action }`
+      - `WebSearchCall object { id, status, type, 2 more }`
 
         The results of a web search tool call. See the
         [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -40632,6 +40683,74 @@ Schema name: `ResponseFailedEvent`
               The URL of the page searched for the pattern, when available.
 
               `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
       - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -41174,7 +41293,7 @@ Schema name: `ResponseFailedEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -41201,6 +41320,30 @@ Schema name: `ResponseFailedEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -42143,6 +42286,8 @@ Schema name: `ResponseFailedEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -42245,7 +42390,7 @@ Schema name: `ResponseFailedEvent`
 
           - `"developer"`
 
-        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: array of ReplayTool`
 
           A list of additional tools made available at this item.
 
@@ -42393,7 +42538,7 @@ Schema name: `ResponseFailedEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -42420,6 +42565,30 @@ Schema name: `ResponseFailedEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -43158,6 +43327,8 @@ Schema name: `ResponseFailedEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -43243,9 +43414,9 @@ Schema name: `ResponseFailedEvent`
 
           The unique ID of the configuration update item.
 
-        - `reasoning: optional object { effort }`
+        - `reasoning: optional object { effort, experimental }`
 
-          Updates to reasoning configuration. Only effort is supported.
+          Update the reasoning settings.
 
           - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -43265,6 +43436,18 @@ Schema name: `ResponseFailedEvent`
             - `"xhigh"`
 
             - `"max"`
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
 
         - `text: optional object { format }`
 
@@ -43385,6 +43568,68 @@ Schema name: `ResponseFailedEvent`
           - `"completed"`
 
           - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
 
       - `Compaction object { encrypted_content, type, id }`
 
@@ -44388,18 +44633,20 @@ Schema name: `ResponseFailedEvent`
 
   - `model: ResponsesModel`
 
-    Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI
+    Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
     to browse and compare available models.
 
     - `string`
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more`
 
       - `"gpt-6-astra"`
 
       - `"gpt-6.2-astra"`
+
+      - `"gpt-6.3-astra"`
 
       - `"gpt-6.1-sol"`
 
@@ -44581,7 +44828,7 @@ Schema name: `ResponseFailedEvent`
 
       - `"gpt-3.5-turbo-16k-0613"`
 
-    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
       - `"o1-pro"`
 
@@ -44636,6 +44883,12 @@ Schema name: `ResponseFailedEvent`
       - `"gpt-6.2-astra-healthcare"`
 
       - `"gpt-6.2-sol-healthcare"`
+
+      - `"gpt-6.3-astra-healthcare"`
+
+      - `"gpt-6.1-terra-healthcare"`
+
+      - `"gpt-6-luna-healthcare"`
 
   - `object: "response"`
 
@@ -44886,7 +45139,7 @@ Schema name: `ResponseFailedEvent`
 
         The namespace of the tool that produced the output.
 
-    - `WebSearchCall object { id, status, type, action }`
+    - `WebSearchCall object { id, status, type, 2 more }`
 
       The results of a web search tool call. See the
       [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -44989,6 +45242,74 @@ Schema name: `ResponseFailedEvent`
             The URL of the page searched for the pattern, when available.
 
             `format: uri`
+
+      - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+        - `TextResult object { type, snippet, title, url }`
+
+          - `type: "text_result" (default: "text_result")`
+
+            - `"text_result"`
+
+          - `snippet: optional string`
+
+            The snippet of the webpage result.
+
+          - `title: optional string`
+
+            The title of the webpage result.
+
+          - `url: optional string`
+
+            The URL of the webpage result.
+
+            `format: uri`
+
+        - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+          - `caption: string or null`
+
+            An optional caption describing the image result.
+
+          - `image_url: string`
+
+            The canonical image URL for the result.
+
+            `format: uri`
+
+          - `source_website_url: string`
+
+            The source website that published the image.
+
+            `format: uri`
+
+          - `thumbnail_url: string or null`
+
+            An optional thumbnail URL for the image result.
+
+            `format: uri`
+
+          - `type: "image_result" (default: "image_result")`
+
+            The result type. Always `image_result`.
+
+            - `"image_result"`
+
+          - `image_height: optional integer`
+
+            Indexed original image height in pixels, when available. May differ from the current asset.
+
+          - `image_width: optional integer`
+
+            Indexed original image width in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_height: optional integer`
+
+            Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_width: optional integer`
+
+            Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
     - `ComputerCall object { id, call_id, pending_safety_checks, 4 more }`
 
@@ -45165,6 +45486,78 @@ Schema name: `ResponseFailedEvent`
 
         - `"incomplete"`
 
+    - `ReasoningDeadline object { id, deadline, reason, type }`
+
+      The UTC deadline for the current turn of persistent reasoning.
+
+      - `id: string`
+
+      - `deadline: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `reason: "activated" or "turn_start" or "updated"`
+
+        `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+
+        - `"activated"`
+
+        - `"turn_start"`
+
+        - `"updated"`
+
+      - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+        - `"reasoning_deadline"`
+
+    - `CurrentTimeReminder object { id, current_time, type }`
+
+      A reminder of the current UTC time that the server supplied to the model.
+
+      - `id: string`
+
+      - `current_time: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+        - `"current_time_reminder"`
+
+    - `ClockCall object { id, call_id, type }`
+
+      A call to the hosted clock. The server provides the result automatically.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `type: "clock_call" (default: "clock_call")`
+
+        - `"clock_call"`
+
+    - `ClockCallOutput object { id, call_id, output, type }`
+
+      The UTC time returned by the hosted clock for the matching `call_id`.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `output: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "clock_call_output" (default: "clock_call_output")`
+
+        - `"clock_call_output"`
+
     - `Program object { id, call_id, code, 2 more }`
 
       - `id: string`
@@ -45287,7 +45680,7 @@ Schema name: `ResponseFailedEvent`
 
         - `"incomplete"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The loaded tool definitions returned by tool search.
 
@@ -45295,970 +45688,61 @@ Schema name: `ResponseFailedEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "tool_search_output" (default: "tool_search_output")`
 
@@ -46296,7 +45780,7 @@ Schema name: `ResponseFailedEvent`
 
         - `"tool"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The additional tool definitions made available at this item.
 
@@ -46304,970 +45788,61 @@ Schema name: `ResponseFailedEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "additional_tools" (default: "additional_tools")`
 
@@ -48151,6 +46726,182 @@ Schema name: `ResponseFailedEvent`
 
         The identifier of the actor that created the item.
 
+    - `VideoMetadataCall object { id, call_id, execution, 3 more }`
+
+      A request to return the source video's metadata.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_metadata_call" (default: "video_metadata_call")`
+
+        - `"video_metadata_call"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `video_id: optional string`
+
+    - `VideoMetadataCallOutput object { id, call_id, execution, 2 more }`
+
+      Metadata returned in response to a video call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `output: ResponseVideoMetadata or string`
+
+        Properties of the source video.
+
+        - `ResponseVideoMetadata object { duration_seconds, has_audio, height, 2 more }`
+
+          Properties of the source video.
+
+          - `duration_seconds: number`
+
+          - `has_audio: boolean`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `source_fps: optional number`
+
+        - `string`
+
+      - `type: "video_metadata_call_output" (default: "video_metadata_call_output")`
+
+        - `"video_metadata_call_output"`
+
+    - `VideoReadCall object { id, call_id, status, 9 more }`
+
+      A request to read an interval of video.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call" (default: "video_read_call")`
+
+        - `"video_read_call"`
+
+      - `compression: optional number`
+
+      - `end_seconds: optional number`
+
+      - `execution: optional "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `frames: optional object { fps, crop, size }`
+
+        Frame sampling, resizing, and crop options for a video read.
+
+        - `fps: number`
+
+        - `crop: optional object { height, width, x, y }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `x: integer`
+
+          - `y: integer`
+
+        - `size: optional object { height, width }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+      - `modalities: optional array of "frames" or "audio"`
+
+        - `"frames"`
+
+        - `"audio"`
+
+      - `start_seconds: optional number`
+
+      - `video_id: optional string`
+
+    - `VideoReadCallOutput object { id, call_id, execution, 3 more }`
+
+      Frames, audio, or a diagnostic returned in response to a video read call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call_output" (default: "video_read_call_output")`
+
+        - `"video_read_call_output"`
+
+      - `output: optional ResponseVideoMedia or string`
+
+        Timestamped frames and audio for a requested video interval.
+
+        - `ResponseVideoMedia object { audio, frames }`
+
+          Timestamped frames and audio for a requested video interval.
+
+          - `audio: optional object { start_seconds, audio_url }`
+
+            - `start_seconds: number`
+
+            - `audio_url: optional string`
+
+          - `frames: optional array of object { timestamp_seconds, image_url }`
+
+            - `timestamp_seconds: number`
+
+            - `image_url: optional string`
+
+        - `string`
+
   - `parallel_tool_calls: boolean (default: true)`
 
     Whether to allow the model to run tool calls in parallel.
@@ -48332,7 +47083,7 @@ Schema name: `ResponseFailedEvent`
 
         - `"shell"`
 
-  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 14 more`
 
     An array of tools the model may call while generating a response. You
     can specify which tool to use by setting the `tool_choice` parameter.
@@ -48496,7 +47247,7 @@ Schema name: `ResponseFailedEvent`
 
         - `"computer_use_preview"`
 
-    - `WebSearch object { type, external_web_access, filters, 2 more }`
+    - `WebSearch object { type, external_web_access, filters, 4 more }`
 
       Search the Internet for sources related to the prompt. Learn more about the
       [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -48523,6 +47274,30 @@ Schema name: `ResponseFailedEvent`
           Subdomains of the provided domains are allowed as well.
 
           Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+      - `image_settings: optional object { caption, max_results }`
+
+        Image settings applied to web search.
+
+        - `caption: optional boolean or null`
+
+          Whether to include captions for image results.
+
+        - `max_results: optional integer or null`
+
+          The maximum number of image results to return.
+
+          `minimum: 1`
+
+      - `search_content_types: optional array of "text" or "image"`
+
+        The content types to include in web search results.
+
+        `minItems: 1`
+
+        - `"text"`
+
+        - `"image"`
 
       - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -48792,6 +47567,14 @@ Schema name: `ResponseFailedEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `Clock object { type }`
+
+      - `type: "clock" (default: "clock")`
+
+        The tool type. Always `clock`.
+
+        - `"clock"`
 
     - `ProgrammaticToolCalling object { type }`
 
@@ -49261,6 +48044,8 @@ Schema name: `ResponseFailedEvent`
 
       - `search_content_types: optional array of "text" or "image"`
 
+        Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
         - `"text"`
 
         - `"image"`
@@ -49320,6 +48105,27 @@ Schema name: `ResponseFailedEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `VideoRead object { execution, type }`
+
+      Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+      Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+      For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+      The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+
+      - `execution: "client" or "server"`
+
+        Where to read the video source.
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_read" (default: "video_read")`
+
+        The tool type. Always `video_read`.
+
+        - `"video_read"`
 
   - `top_p: number or null (default: 1)`
 
@@ -49667,82 +48473,71 @@ Schema name: `ResponseFailedEvent`
 
     - `"24h"`
 
-  - `reasoning: optional Reasoning or null`
+  - `reasoning: optional object { context, effort, experimental, 3 more }  or null`
 
-    Configuration options for
-    [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
+    The reasoning settings used for this response.
 
-    - `context: optional "auto" or "current_turn" or "all_turns" or null`
-
-      Controls which reasoning items are rendered back to the model on later turns.
-      If omitted or set to `auto`, the model determines the context mode. The
-      `gpt-5.6` model family defaults to `all_turns`; earlier models default to
-      `current_turn`.
-
-      When returned on a response, this is the effective reasoning context mode
-      used for the response.
-
-      - `"auto"`
+    - `context: optional "current_turn" or "all_turns" or null`
 
       - `"current_turn"`
 
       - `"all_turns"`
 
-    - `effort: optional ReasoningEffort or null (default: "medium")`
+    - `effort: optional "none" or "minimal" or "low" or 4 more or null`
 
-      Constrains effort on reasoning for reasoning models. Currently supported
-      values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
-      Reducing reasoning effort can result in faster responses and fewer tokens
-      used on reasoning in a response. Not all reasoning models support every
-      value. See the
-      [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning)
-      for model-specific support.
+      The reasoning effort that was requested for the model, if specified.
 
-    - `generate_summary: optional "auto" or "concise" or "detailed" or null`
+      - `"none"`
 
-      **Deprecated:** use `summary` instead.
+      - `"minimal"`
 
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
+      - `"low"`
 
-      - `"auto"`
+      - `"medium"`
+
+      - `"high"`
+
+      - `"xhigh"`
+
+      - `"max"`
+
+    - `experimental: optional object { persistent }`
+
+      Experimental reasoning capabilities used for this response.
+
+      - `persistent: object { deadline }`
+
+        The active deadline setting is `"24h"`. The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+
+        - `deadline: "24h"`
+
+          - `"24h"`
+
+    - `generate_summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
 
+      - `"auto"`
+
     - `mode: optional string or "standard" or "pro"`
-
-      Controls the reasoning execution mode for the request.
-
-      When returned on a response, this is the effective execution mode.
 
       - `string`
 
       - `"standard" or "pro"`
 
-        Controls the reasoning execution mode for the request.
-
-        When returned on a response, this is the effective execution mode.
-
         - `"standard"`
 
         - `"pro"`
 
-    - `summary: optional "auto" or "concise" or "detailed" or null`
-
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
-
-      `concise` is supported for `computer-use-preview` models and all reasoning models after `gpt-5`.
-
-      - `"auto"`
+    - `summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
+
+      - `"auto"`
 
   - `safety_identifier: optional string or null`
 
@@ -50039,7 +48834,7 @@ Schema name: `ResponseFailedEvent`
     "incomplete_details": null,
     "instructions": null,
     "max_output_tokens": null,
-    "model": "gpt-6.2-astra",
+    "model": "gpt-6.3-astra",
     "output": [],
     "previous_response_id": null,
     "reasoning_effort": null,
@@ -50207,7 +49002,7 @@ Schema name: `ResponseIncompleteEvent`
 
     Details about why the response is incomplete.
 
-    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or "steered"`
+    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or 2 more`
 
       The reason why the response is incomplete. `steered` means
       the response stopped at a safe output boundary after a
@@ -50222,7 +49017,9 @@ Schema name: `ResponseIncompleteEvent`
 
       - `"steered"`
 
-  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more or null`
+      - `"reasoning_deadline_exceeded"`
+
+  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more or null`
 
     A system (or developer) message inserted into the model's context.
 
@@ -50235,7 +49032,7 @@ Schema name: `ResponseIncompleteEvent`
       A text input to the model, equivalent to a text input with the
       `developer` role.
 
-    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
       A list of one or many input items to the model, containing
       different content types.
@@ -50250,7 +49047,7 @@ Schema name: `ResponseIncompleteEvent`
 
         - `content: string or ResponseInputMessageContentList`
 
-          Text, image, or audio input to the model, used to generate a response.
+          Text, image, or file input to the model, used to generate a response.
           Can also contain previous assistant responses.
 
           - `TextInput = string`
@@ -51079,7 +49876,7 @@ Schema name: `ResponseIncompleteEvent`
 
           - `"incomplete"`
 
-      - `WebSearchCall object { id, status, type, action }`
+      - `WebSearchCall object { id, status, type, 2 more }`
 
         The results of a web search tool call. See the
         [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -51182,6 +49979,74 @@ Schema name: `ResponseIncompleteEvent`
               The URL of the page searched for the pattern, when available.
 
               `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
       - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -51724,7 +50589,7 @@ Schema name: `ResponseIncompleteEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -51751,6 +50616,30 @@ Schema name: `ResponseIncompleteEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -52693,6 +51582,8 @@ Schema name: `ResponseIncompleteEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -52795,7 +51686,7 @@ Schema name: `ResponseIncompleteEvent`
 
           - `"developer"`
 
-        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: array of ReplayTool`
 
           A list of additional tools made available at this item.
 
@@ -52943,7 +51834,7 @@ Schema name: `ResponseIncompleteEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -52970,6 +51861,30 @@ Schema name: `ResponseIncompleteEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -53708,6 +52623,8 @@ Schema name: `ResponseIncompleteEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -53793,9 +52710,9 @@ Schema name: `ResponseIncompleteEvent`
 
           The unique ID of the configuration update item.
 
-        - `reasoning: optional object { effort }`
+        - `reasoning: optional object { effort, experimental }`
 
-          Updates to reasoning configuration. Only effort is supported.
+          Update the reasoning settings.
 
           - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -53815,6 +52732,18 @@ Schema name: `ResponseIncompleteEvent`
             - `"xhigh"`
 
             - `"max"`
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
 
         - `text: optional object { format }`
 
@@ -53935,6 +52864,68 @@ Schema name: `ResponseIncompleteEvent`
           - `"completed"`
 
           - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
 
       - `Compaction object { encrypted_content, type, id }`
 
@@ -54938,18 +53929,20 @@ Schema name: `ResponseIncompleteEvent`
 
   - `model: ResponsesModel`
 
-    Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI
+    Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
     to browse and compare available models.
 
     - `string`
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more`
 
       - `"gpt-6-astra"`
 
       - `"gpt-6.2-astra"`
+
+      - `"gpt-6.3-astra"`
 
       - `"gpt-6.1-sol"`
 
@@ -55131,7 +54124,7 @@ Schema name: `ResponseIncompleteEvent`
 
       - `"gpt-3.5-turbo-16k-0613"`
 
-    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
       - `"o1-pro"`
 
@@ -55186,6 +54179,12 @@ Schema name: `ResponseIncompleteEvent`
       - `"gpt-6.2-astra-healthcare"`
 
       - `"gpt-6.2-sol-healthcare"`
+
+      - `"gpt-6.3-astra-healthcare"`
+
+      - `"gpt-6.1-terra-healthcare"`
+
+      - `"gpt-6-luna-healthcare"`
 
   - `object: "response"`
 
@@ -55436,7 +54435,7 @@ Schema name: `ResponseIncompleteEvent`
 
         The namespace of the tool that produced the output.
 
-    - `WebSearchCall object { id, status, type, action }`
+    - `WebSearchCall object { id, status, type, 2 more }`
 
       The results of a web search tool call. See the
       [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -55539,6 +54538,74 @@ Schema name: `ResponseIncompleteEvent`
             The URL of the page searched for the pattern, when available.
 
             `format: uri`
+
+      - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+        - `TextResult object { type, snippet, title, url }`
+
+          - `type: "text_result" (default: "text_result")`
+
+            - `"text_result"`
+
+          - `snippet: optional string`
+
+            The snippet of the webpage result.
+
+          - `title: optional string`
+
+            The title of the webpage result.
+
+          - `url: optional string`
+
+            The URL of the webpage result.
+
+            `format: uri`
+
+        - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+          - `caption: string or null`
+
+            An optional caption describing the image result.
+
+          - `image_url: string`
+
+            The canonical image URL for the result.
+
+            `format: uri`
+
+          - `source_website_url: string`
+
+            The source website that published the image.
+
+            `format: uri`
+
+          - `thumbnail_url: string or null`
+
+            An optional thumbnail URL for the image result.
+
+            `format: uri`
+
+          - `type: "image_result" (default: "image_result")`
+
+            The result type. Always `image_result`.
+
+            - `"image_result"`
+
+          - `image_height: optional integer`
+
+            Indexed original image height in pixels, when available. May differ from the current asset.
+
+          - `image_width: optional integer`
+
+            Indexed original image width in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_height: optional integer`
+
+            Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_width: optional integer`
+
+            Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
     - `ComputerCall object { id, call_id, pending_safety_checks, 4 more }`
 
@@ -55715,6 +54782,78 @@ Schema name: `ResponseIncompleteEvent`
 
         - `"incomplete"`
 
+    - `ReasoningDeadline object { id, deadline, reason, type }`
+
+      The UTC deadline for the current turn of persistent reasoning.
+
+      - `id: string`
+
+      - `deadline: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `reason: "activated" or "turn_start" or "updated"`
+
+        `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+
+        - `"activated"`
+
+        - `"turn_start"`
+
+        - `"updated"`
+
+      - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+        - `"reasoning_deadline"`
+
+    - `CurrentTimeReminder object { id, current_time, type }`
+
+      A reminder of the current UTC time that the server supplied to the model.
+
+      - `id: string`
+
+      - `current_time: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+        - `"current_time_reminder"`
+
+    - `ClockCall object { id, call_id, type }`
+
+      A call to the hosted clock. The server provides the result automatically.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `type: "clock_call" (default: "clock_call")`
+
+        - `"clock_call"`
+
+    - `ClockCallOutput object { id, call_id, output, type }`
+
+      The UTC time returned by the hosted clock for the matching `call_id`.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `output: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "clock_call_output" (default: "clock_call_output")`
+
+        - `"clock_call_output"`
+
     - `Program object { id, call_id, code, 2 more }`
 
       - `id: string`
@@ -55837,7 +54976,7 @@ Schema name: `ResponseIncompleteEvent`
 
         - `"incomplete"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The loaded tool definitions returned by tool search.
 
@@ -55845,970 +54984,61 @@ Schema name: `ResponseIncompleteEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "tool_search_output" (default: "tool_search_output")`
 
@@ -56846,7 +55076,7 @@ Schema name: `ResponseIncompleteEvent`
 
         - `"tool"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The additional tool definitions made available at this item.
 
@@ -56854,970 +55084,61 @@ Schema name: `ResponseIncompleteEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "additional_tools" (default: "additional_tools")`
 
@@ -58701,6 +56022,182 @@ Schema name: `ResponseIncompleteEvent`
 
         The identifier of the actor that created the item.
 
+    - `VideoMetadataCall object { id, call_id, execution, 3 more }`
+
+      A request to return the source video's metadata.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_metadata_call" (default: "video_metadata_call")`
+
+        - `"video_metadata_call"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `video_id: optional string`
+
+    - `VideoMetadataCallOutput object { id, call_id, execution, 2 more }`
+
+      Metadata returned in response to a video call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `output: ResponseVideoMetadata or string`
+
+        Properties of the source video.
+
+        - `ResponseVideoMetadata object { duration_seconds, has_audio, height, 2 more }`
+
+          Properties of the source video.
+
+          - `duration_seconds: number`
+
+          - `has_audio: boolean`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `source_fps: optional number`
+
+        - `string`
+
+      - `type: "video_metadata_call_output" (default: "video_metadata_call_output")`
+
+        - `"video_metadata_call_output"`
+
+    - `VideoReadCall object { id, call_id, status, 9 more }`
+
+      A request to read an interval of video.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call" (default: "video_read_call")`
+
+        - `"video_read_call"`
+
+      - `compression: optional number`
+
+      - `end_seconds: optional number`
+
+      - `execution: optional "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `frames: optional object { fps, crop, size }`
+
+        Frame sampling, resizing, and crop options for a video read.
+
+        - `fps: number`
+
+        - `crop: optional object { height, width, x, y }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `x: integer`
+
+          - `y: integer`
+
+        - `size: optional object { height, width }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+      - `modalities: optional array of "frames" or "audio"`
+
+        - `"frames"`
+
+        - `"audio"`
+
+      - `start_seconds: optional number`
+
+      - `video_id: optional string`
+
+    - `VideoReadCallOutput object { id, call_id, execution, 3 more }`
+
+      Frames, audio, or a diagnostic returned in response to a video read call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call_output" (default: "video_read_call_output")`
+
+        - `"video_read_call_output"`
+
+      - `output: optional ResponseVideoMedia or string`
+
+        Timestamped frames and audio for a requested video interval.
+
+        - `ResponseVideoMedia object { audio, frames }`
+
+          Timestamped frames and audio for a requested video interval.
+
+          - `audio: optional object { start_seconds, audio_url }`
+
+            - `start_seconds: number`
+
+            - `audio_url: optional string`
+
+          - `frames: optional array of object { timestamp_seconds, image_url }`
+
+            - `timestamp_seconds: number`
+
+            - `image_url: optional string`
+
+        - `string`
+
   - `parallel_tool_calls: boolean (default: true)`
 
     Whether to allow the model to run tool calls in parallel.
@@ -58882,7 +56379,7 @@ Schema name: `ResponseIncompleteEvent`
 
         - `"shell"`
 
-  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 14 more`
 
     An array of tools the model may call while generating a response. You
     can specify which tool to use by setting the `tool_choice` parameter.
@@ -59046,7 +56543,7 @@ Schema name: `ResponseIncompleteEvent`
 
         - `"computer_use_preview"`
 
-    - `WebSearch object { type, external_web_access, filters, 2 more }`
+    - `WebSearch object { type, external_web_access, filters, 4 more }`
 
       Search the Internet for sources related to the prompt. Learn more about the
       [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -59073,6 +56570,30 @@ Schema name: `ResponseIncompleteEvent`
           Subdomains of the provided domains are allowed as well.
 
           Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+      - `image_settings: optional object { caption, max_results }`
+
+        Image settings applied to web search.
+
+        - `caption: optional boolean or null`
+
+          Whether to include captions for image results.
+
+        - `max_results: optional integer or null`
+
+          The maximum number of image results to return.
+
+          `minimum: 1`
+
+      - `search_content_types: optional array of "text" or "image"`
+
+        The content types to include in web search results.
+
+        `minItems: 1`
+
+        - `"text"`
+
+        - `"image"`
 
       - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -59342,6 +56863,14 @@ Schema name: `ResponseIncompleteEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `Clock object { type }`
+
+      - `type: "clock" (default: "clock")`
+
+        The tool type. Always `clock`.
+
+        - `"clock"`
 
     - `ProgrammaticToolCalling object { type }`
 
@@ -59811,6 +57340,8 @@ Schema name: `ResponseIncompleteEvent`
 
       - `search_content_types: optional array of "text" or "image"`
 
+        Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
         - `"text"`
 
         - `"image"`
@@ -59870,6 +57401,27 @@ Schema name: `ResponseIncompleteEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `VideoRead object { execution, type }`
+
+      Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+      Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+      For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+      The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+
+      - `execution: "client" or "server"`
+
+        Where to read the video source.
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_read" (default: "video_read")`
+
+        The tool type. Always `video_read`.
+
+        - `"video_read"`
 
   - `top_p: number or null (default: 1)`
 
@@ -60217,82 +57769,71 @@ Schema name: `ResponseIncompleteEvent`
 
     - `"24h"`
 
-  - `reasoning: optional Reasoning or null`
+  - `reasoning: optional object { context, effort, experimental, 3 more }  or null`
 
-    Configuration options for
-    [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
+    The reasoning settings used for this response.
 
-    - `context: optional "auto" or "current_turn" or "all_turns" or null`
-
-      Controls which reasoning items are rendered back to the model on later turns.
-      If omitted or set to `auto`, the model determines the context mode. The
-      `gpt-5.6` model family defaults to `all_turns`; earlier models default to
-      `current_turn`.
-
-      When returned on a response, this is the effective reasoning context mode
-      used for the response.
-
-      - `"auto"`
+    - `context: optional "current_turn" or "all_turns" or null`
 
       - `"current_turn"`
 
       - `"all_turns"`
 
-    - `effort: optional ReasoningEffort or null (default: "medium")`
+    - `effort: optional "none" or "minimal" or "low" or 4 more or null`
 
-      Constrains effort on reasoning for reasoning models. Currently supported
-      values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
-      Reducing reasoning effort can result in faster responses and fewer tokens
-      used on reasoning in a response. Not all reasoning models support every
-      value. See the
-      [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning)
-      for model-specific support.
+      The reasoning effort that was requested for the model, if specified.
 
-    - `generate_summary: optional "auto" or "concise" or "detailed" or null`
+      - `"none"`
 
-      **Deprecated:** use `summary` instead.
+      - `"minimal"`
 
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
+      - `"low"`
 
-      - `"auto"`
+      - `"medium"`
+
+      - `"high"`
+
+      - `"xhigh"`
+
+      - `"max"`
+
+    - `experimental: optional object { persistent }`
+
+      Experimental reasoning capabilities used for this response.
+
+      - `persistent: object { deadline }`
+
+        The active deadline setting is `"24h"`. The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+
+        - `deadline: "24h"`
+
+          - `"24h"`
+
+    - `generate_summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
 
+      - `"auto"`
+
     - `mode: optional string or "standard" or "pro"`
-
-      Controls the reasoning execution mode for the request.
-
-      When returned on a response, this is the effective execution mode.
 
       - `string`
 
       - `"standard" or "pro"`
 
-        Controls the reasoning execution mode for the request.
-
-        When returned on a response, this is the effective execution mode.
-
         - `"standard"`
 
         - `"pro"`
 
-    - `summary: optional "auto" or "concise" or "detailed" or null`
-
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
-
-      `concise` is supported for `computer-use-preview` models and all reasoning models after `gpt-5`.
-
-      - `"auto"`
+    - `summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
+
+      - `"auto"`
 
   - `safety_identifier: optional string or null`
 
@@ -60588,7 +58129,7 @@ Schema name: `ResponseIncompleteEvent`
     },
     "instructions": null,
     "max_output_tokens": null,
-    "model": "gpt-6.2-astra",
+    "model": "gpt-6.3-astra",
     "output": [],
     "previous_response_id": null,
     "reasoning_effort": null,
@@ -61174,7 +58715,7 @@ Schema name: `ResponseOutputItemAddedEvent`
 
       The namespace of the tool that produced the output.
 
-  - `WebSearchCall object { id, status, type, action }`
+  - `WebSearchCall object { id, status, type, 2 more }`
 
     The results of a web search tool call. See the
     [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -61277,6 +58818,74 @@ Schema name: `ResponseOutputItemAddedEvent`
           The URL of the page searched for the pattern, when available.
 
           `format: uri`
+
+    - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+      - `TextResult object { type, snippet, title, url }`
+
+        - `type: "text_result" (default: "text_result")`
+
+          - `"text_result"`
+
+        - `snippet: optional string`
+
+          The snippet of the webpage result.
+
+        - `title: optional string`
+
+          The title of the webpage result.
+
+        - `url: optional string`
+
+          The URL of the webpage result.
+
+          `format: uri`
+
+      - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+        - `caption: string or null`
+
+          An optional caption describing the image result.
+
+        - `image_url: string`
+
+          The canonical image URL for the result.
+
+          `format: uri`
+
+        - `source_website_url: string`
+
+          The source website that published the image.
+
+          `format: uri`
+
+        - `thumbnail_url: string or null`
+
+          An optional thumbnail URL for the image result.
+
+          `format: uri`
+
+        - `type: "image_result" (default: "image_result")`
+
+          The result type. Always `image_result`.
+
+          - `"image_result"`
+
+        - `image_height: optional integer`
+
+          Indexed original image height in pixels, when available. May differ from the current asset.
+
+        - `image_width: optional integer`
+
+          Indexed original image width in pixels, when available. May differ from the current asset.
+
+        - `thumbnail_height: optional integer`
+
+          Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+        - `thumbnail_width: optional integer`
+
+          Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
   - `ComputerCall object { id, call_id, pending_safety_checks, 4 more }`
 
@@ -61699,6 +59308,78 @@ Schema name: `ResponseOutputItemAddedEvent`
 
       - `"incomplete"`
 
+  - `ReasoningDeadline object { id, deadline, reason, type }`
+
+    The UTC deadline for the current turn of persistent reasoning.
+
+    - `id: string`
+
+    - `deadline: string`
+
+      RFC 3339 timestamp in UTC.
+
+      `pattern: Z$`
+
+    - `reason: "activated" or "turn_start" or "updated"`
+
+      `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+
+      - `"activated"`
+
+      - `"turn_start"`
+
+      - `"updated"`
+
+    - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+      - `"reasoning_deadline"`
+
+  - `CurrentTimeReminder object { id, current_time, type }`
+
+    A reminder of the current UTC time that the server supplied to the model.
+
+    - `id: string`
+
+    - `current_time: string`
+
+      RFC 3339 timestamp in UTC.
+
+      `pattern: Z$`
+
+    - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+      - `"current_time_reminder"`
+
+  - `ClockCall object { id, call_id, type }`
+
+    A call to the hosted clock. The server provides the result automatically.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `type: "clock_call" (default: "clock_call")`
+
+      - `"clock_call"`
+
+  - `ClockCallOutput object { id, call_id, output, type }`
+
+    The UTC time returned by the hosted clock for the matching `call_id`.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `output: string`
+
+      RFC 3339 timestamp in UTC.
+
+      `pattern: Z$`
+
+    - `type: "clock_call_output" (default: "clock_call_output")`
+
+      - `"clock_call_output"`
+
   - `Program object { id, call_id, code, 2 more }`
 
     - `id: string`
@@ -61821,7 +59502,7 @@ Schema name: `ResponseOutputItemAddedEvent`
 
       - `"incomplete"`
 
-    - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+    - `tools: array of ReplayTool`
 
       The loaded tool definitions returned by tool search.
 
@@ -62038,7 +59719,7 @@ Schema name: `ResponseOutputItemAddedEvent`
 
           - `"computer_use_preview"`
 
-      - `WebSearch object { type, external_web_access, filters, 2 more }`
+      - `WebSearch object { type, external_web_access, filters, 4 more }`
 
         Search the Internet for sources related to the prompt. Learn more about the
         [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -62065,6 +59746,30 @@ Schema name: `ResponseOutputItemAddedEvent`
             Subdomains of the provided domains are allowed as well.
 
             Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+        - `image_settings: optional object { caption, max_results }`
+
+          Image settings applied to web search.
+
+          - `caption: optional boolean or null`
+
+            Whether to include captions for image results.
+
+          - `max_results: optional integer or null`
+
+            The maximum number of image results to return.
+
+            `minimum: 1`
+
+        - `search_content_types: optional array of "text" or "image"`
+
+          The content types to include in web search results.
+
+          `minItems: 1`
+
+          - `"text"`
+
+          - `"image"`
 
         - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -63005,6 +60710,8 @@ Schema name: `ResponseOutputItemAddedEvent`
 
         - `search_content_types: optional array of "text" or "image"`
 
+          Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
           - `"text"`
 
           - `"image"`
@@ -63101,7 +60808,7 @@ Schema name: `ResponseOutputItemAddedEvent`
 
       - `"tool"`
 
-    - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+    - `tools: array of ReplayTool`
 
       The additional tool definitions made available at this item.
 
@@ -63109,970 +60816,61 @@ Schema name: `ResponseOutputItemAddedEvent`
 
         Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-        - `name: string`
-
-          The name of the function to call.
-
-        - `parameters: map[unknown] or null`
-
-          A JSON schema object describing the parameters of the function.
-
-        - `strict: boolean or null`
-
-          Whether strict parameter validation is enforced for this function tool.
-
-        - `type: "function" (default: "function")`
-
-          The type of the function tool. Always `function`.
-
-          - `"function"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          - `"direct"`
-
-          - `"programmatic"`
-
-        - `async: optional boolean`
-
-        - `defer_loading: optional boolean`
-
-          Whether this function is deferred and loaded via tool search.
-
-        - `description: optional string or null`
-
-          A description of the function. Used by the model to determine whether or not to call the function.
-
-        - `output_schema: optional map[unknown] or null`
-
-          A JSON schema object describing the JSON value encoded in string outputs for this function.
-
       - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
         A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-        - `type: "file_search" (default: "file_search")`
-
-          The type of the file search tool. Always `file_search`.
-
-          - `"file_search"`
-
-        - `vector_store_ids: array of string`
-
-          The IDs of the vector stores to search.
-
-        - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-          A filter to apply.
-
-          - `ComparisonFilter object { key, type, value }`
-
-            A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-          - `CompoundFilter object { filters, type }`
-
-            Combine multiple filters using `and` or `or`.
-
-        - `max_num_results: optional integer`
-
-          The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-        - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-          Ranking options for search.
-
-          - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-            Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-            - `embedding_weight: number`
-
-              The weight of the embedding in the reciprocal ranking fusion.
-
-            - `text_weight: number`
-
-              The weight of the text in the reciprocal ranking fusion.
-
-          - `ranker: optional "auto" or "default-2024-11-15"`
-
-            The ranker to use for the file search.
-
-            - `"auto"`
-
-            - `"default-2024-11-15"`
-
-          - `score_threshold: optional number`
-
-            The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
       - `Computer object { type }`
 
         A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-        - `type: "computer" (default: "computer")`
-
-          The type of the computer tool. Always `computer`.
-
-          - `"computer"`
-
       - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
         A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-        - `display_height: integer`
-
-          The height of the computer display.
-
-        - `display_width: integer`
-
-          The width of the computer display.
-
-        - `environment: "windows" or "mac" or "linux" or 2 more`
-
-          The type of computer environment to control.
-
-          - `"windows"`
-
-          - `"mac"`
-
-          - `"linux"`
-
-          - `"ubuntu"`
-
-          - `"browser"`
-
-        - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-          The type of the computer use tool. Always `computer_use_preview`.
-
-          - `"computer_use_preview"`
-
-      - `WebSearch object { type, external_web_access, filters, 2 more }`
+      - `WebSearch object { type, external_web_access, filters, 4 more }`
 
         Search the Internet for sources related to the prompt. Learn more about the
         [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-        - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-          The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-          - `"web_search"`
-
-          - `"web_search_2025_08_26"`
-
-        - `external_web_access: optional boolean (default: true)`
-
-          Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-        - `filters: optional object { allowed_domains }  or null`
-
-          Filters for the search.
-
-          - `allowed_domains: optional array of string or null (default: [])`
-
-            Allowed domains for the search. If not provided, all domains are allowed.
-            Subdomains of the provided domains are allowed as well.
-
-            Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-        - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-          High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-          - `"low"`
-
-          - `"medium"`
-
-          - `"high"`
-
-        - `user_location: optional object { city, country, region, 2 more }  or null`
-
-          The approximate location of the user. If omitted or null, defaults to the
-          United States. To avoid this fallback, pass `{"type": "approximate"}` without
-          location fields. To localize results, provide the relevant location fields.
-
-          - `city: optional string or null`
-
-            Free text input for the city of the user, e.g. `San Francisco`.
-
-          - `country: optional string or null`
-
-            The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-          - `region: optional string or null`
-
-            Free text input for the region of the user, e.g. `California`.
-
-          - `timezone: optional string or null`
-
-            The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-          - `type: optional "approximate" (default: "approximate")`
-
-            The type of location approximation. Always `approximate`.
-
-            - `"approximate"`
 
       - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
         Give the model access to additional tools via remote Model Context Protocol
         (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-        - `server_label: string`
-
-          A label for this MCP server, used to identify it in tool calls.
-
-        - `type: "mcp"`
-
-          The type of the MCP tool. Always `mcp`.
-
-          - `"mcp"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
-
-        - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-          List of allowed tool names or a filter object.
-
-          - `McpAllowedTools = array of string`
-
-            A string array of allowed tool names
-
-          - `McpToolFilter object { read_only, tool_names }`
-
-            A filter object to specify which tools are allowed.
-
-            - `read_only: optional boolean`
-
-              Indicates whether or not a tool modifies data or is read-only. If an
-              MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-              it will match this filter.
-
-            - `tool_names: optional array of string`
-
-              List of allowed tool names.
-
-        - `authorization: optional string`
-
-          An OAuth access token that can be used with a remote MCP server, either
-          with a custom MCP server URL or a service connector. Your application
-          must handle the OAuth authorization flow and provide the token here.
-
-        - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-          Identifier for service connectors, like those available in ChatGPT. One of
-          `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-          about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-          This field is deprecated for models released after September 1, 2026.
-          Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-          connect through a Secure MCP Tunnel.
-
-          Currently supported `connector_id` values are:
-
-          - Dropbox: `connector_dropbox`
-          - Gmail: `connector_gmail`
-          - Google Calendar: `connector_googlecalendar`
-          - Google Drive: `connector_googledrive`
-          - Microsoft Teams: `connector_microsoftteams`
-          - Outlook Calendar: `connector_outlookcalendar`
-          - Outlook Email: `connector_outlookemail`
-          - SharePoint: `connector_sharepoint`
-
-          - `"connector_dropbox"`
-
-          - `"connector_gmail"`
-
-          - `"connector_googlecalendar"`
-
-          - `"connector_googledrive"`
-
-          - `"connector_microsoftteams"`
-
-          - `"connector_outlookcalendar"`
-
-          - `"connector_outlookemail"`
-
-          - `"connector_sharepoint"`
-
-        - `defer_loading: optional boolean`
-
-          Whether this MCP tool is deferred and discovered via tool search.
-
-        - `headers: optional map[string] or null`
-
-          Optional HTTP headers to send to the MCP server. Use for authentication
-          or other purposes.
-
-        - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-          Specify which of the MCP server's tools require approval.
-
-          - `McpToolApprovalFilter object { always, never }`
-
-            Specify which of the MCP server's tools require approval. Can be
-            `always`, `never`, or a filter object associated with tools
-            that require approval.
-
-            - `always: optional object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-            - `never: optional object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `McpToolApprovalSetting = "always" or "never"`
-
-            Specify a single approval policy for all tools. One of `always` or
-            `never`. When set to `always`, all tools will require approval. When
-            set to `never`, all tools will not require approval.
-
-            - `"always"`
-
-            - `"never"`
-
-        - `server_description: optional string`
-
-          Optional description of the MCP server, used to provide more context.
-
-        - `server_url: optional string`
-
-          The URL for the MCP server. One of `server_url`, `connector_id`, or
-          `tunnel_id` must be provided.
-
-          `format: uri`
-
-        - `tunnel_id: optional string`
-
-          The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-          `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-          `pattern: ^tunnel_[a-z0-9]{32}$`
-
       - `CodeInterpreter object { container, type, allowed_callers }`
 
         A tool that runs Python code to help generate a response to a prompt.
 
-        - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-          The code interpreter container. Can be a container ID or an object that
-          specifies uploaded file IDs to make available to your code, along with an
-          optional `memory_limit` setting.
-
-          - `string`
-
-            The container ID.
-
-          - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-            Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-            - `type: "auto" (default: "auto")`
-
-              Always `auto`.
-
-              - `"auto"`
-
-            - `file_ids: optional array of string`
-
-              An optional list of uploaded files to make available to your code.
-
-              `maxItems: 50`
-
-            - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-              The memory limit for the code interpreter container.
-
-              - `"1g"`
-
-              - `"4g"`
-
-              - `"16g"`
-
-              - `"64g"`
-
-            - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-              Network access policy for the container.
-
-              - `ContainerNetworkPolicyDisabled object { type }`
-
-              - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-        - `type: "code_interpreter"`
-
-          The type of the code interpreter tool. Always `code_interpreter`.
-
-          - `"code_interpreter"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
-
       - `ProgrammaticToolCalling object { type }`
-
-        - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-          The type of the tool. Always `programmatic_tool_calling`.
-
-          - `"programmatic_tool_calling"`
 
       - `ImageGeneration object { type, action, background, 13 more }`
 
         A tool that generates images using the GPT image models.
 
-        - `type: "image_generation"`
-
-          The type of the image generation tool. Always `image_generation`.
-
-          - `"image_generation"`
-
-        - `action: optional "generate" or "edit" or "auto"`
-
-          Whether to generate a new image or edit an existing image. Default: `auto`.
-
-          - `"generate"`
-
-          - `"edit"`
-
-          - `"auto"`
-
-        - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-          Set the background of the generated image. One of `transparent`, `opaque`,
-          or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-          their `2026-09-08` snapshots, support `opaque` and `transparent`
-          backgrounds. Transparent backgrounds are available for supported GPT Image
-          models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-          preview. When using `transparent`, set the output format to `png` or `webp`.
-          Default: `auto`.
-
-          - `"transparent"`
-
-          - `"opaque"`
-
-          - `"auto"`
-
-        - `complexity: optional "low" or "medium" or "high"`
-
-          Computation spent planning the image, independently of rendering quality.
-          Overrides the outer response's `reasoning.effort` for image generation.
-          When omitted, inherits a supported outer reasoning effort or uses the
-          image model's configured default.
-          For SVG output, controls the reference image, not the SVG author's
-          reasoning.
-
-          - `"low"`
-
-          - `"medium"`
-
-          - `"high"`
-
-        - `frame_count: optional integer (default: 9)`
-
-          Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-          `minimum: 2`, `maximum: 16`
-
-        - `frame_duration_ms: optional integer (default: 200)`
-
-          Duration of each GIF frame in milliseconds, rounded to 10 ms.
-          Requires `output_format` to be `gif`. Default: 200.
-
-          `minimum: 20`, `maximum: 2000`
-
-        - `input_fidelity: optional "high" or "low" or null`
-
-          Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-          - `"high"`
-
-          - `"low"`
-
-        - `input_image_mask: optional object { file_id, image_url }`
-
-          Optional mask for inpainting. Contains `image_url`
-          (string, optional) and `file_id` (string, optional).
-
-          - `file_id: optional string`
-
-            File ID for the mask image.
-
-          - `image_url: optional string`
-
-            Base64-encoded mask image.
-
-        - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-          The image generation model to use. One of `gpt-image-1-mini`,
-          `gpt-image-1.5`, `gpt-image-2`,
-          `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-          `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-          `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-          `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-          `gpt-image-2.6-sunburst`.
-
-          `gpt-image-1` was shut down on October 23, 2026. Use
-          `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-          - `string`
-
-          - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `"gpt-image-1"`
-
-            - `"gpt-image-1-mini"`
-
-            - `"gpt-image-2"`
-
-            - `"gpt-image-2-2026-04-21"`
-
-            - `"gpt-image-2.5-sunburst"`
-
-            - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-            - `"gpt-image-2.5-flare"`
-
-            - `"gpt-image-2.5-flare-2026-09-08"`
-
-            - `"gpt-image-2.6-sunburst"`
-
-            - `"gpt-image-2.6-flare"`
-
-            - `"gpt-image-1.5"`
-
-            - `"chatgpt-image-latest"`
-
-        - `moderation: optional "auto" or "low" (default: "auto")`
-
-          Moderation level for the generated image. Default: `auto`.
-
-          - `"auto"`
-
-          - `"low"`
-
-        - `output_compression: optional integer (default: 100)`
-
-          Compression level for the output image. Default: 100.
-
-          `minimum: 0`, `maximum: 100`
-
-        - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-          The output format of the generated image. One of `png`, `webp`, `jpeg`,
-          `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-          that supports the selected format. GIF output does not support
-          partial image streaming (`partial_images` greater than `0`),
-          `input_image_mask`, or custom `output_compression`.
-          Responses lifecycle events can still be streamed for GIF output.
-
-          - `"png"`
-
-          - `"webp"`
-
-          - `"jpeg"`
-
-          - `"gif"`
-
-          - `"svg"`
-
-        - `partial_images: optional integer (default: 0)`
-
-          Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-          `minimum: 0`, `maximum: 3`
-
-        - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-          The quality of the generated image. The GPT image models support `low`,
-          `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-          including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-          Default: `auto`.
-
-          - `"low"`
-
-          - `"medium"`
-
-          - `"high"`
-
-          - `"xhigh"`
-
-          - `"max"`
-
-          - `"auto"`
-
-        - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-          The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-          - `string`
-
-          - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `"1024x1024"`
-
-            - `"1024x1536"`
-
-            - `"1536x1024"`
-
-            - `"auto"`
-
-        - `svg: optional object { model, reasoning }`
-
-          SVG author model settings. Requires `output_format` to be `svg`.
-          When SVG model selection is enabled, omitting this object uses the
-          outer response model. Otherwise, the default SVG author is used and
-          explicit model overrides are unavailable.
-
-          - `model: optional string`
-
-            `minLength: 1`
-
-          - `reasoning: optional object { effort }  or null`
-
-            Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-            - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-              Controls how much effort the model should spend on reasoning for this request.
-
-              - `"none"`
-
-              - `"minimal"`
-
-              - `"low"`
-
-              - `"medium"`
-
-              - `"high"`
-
-              - `"xhigh"`
-
-              - `"max"`
-
       - `Shell object { type, allowed_callers, environment }`
 
         A tool that allows the model to execute shell commands.
-
-        - `type: "shell" (default: "shell")`
-
-          The type of the shell tool. Always `shell`.
-
-          - `"shell"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
-
-        - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-          - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-          - `LocalEnvironment object { type, skills }`
-
-          - `ContainerReference object { container_id, type }`
 
       - `Custom object { name, type, allowed_callers, 4 more }`
 
         A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-        - `name: string`
-
-          The name of the custom tool, used to identify it in tool calls.
-
-        - `type: "custom" (default: "custom")`
-
-          The type of the custom tool. Always `custom`.
-
-          - `"custom"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
-
-        - `async: optional boolean`
-
-          Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-        - `defer_loading: optional boolean`
-
-          Whether this tool should be deferred and discovered via tool search.
-
-        - `description: optional string`
-
-          Optional description of the custom tool, used to provide more context.
-
-        - `format: optional CustomToolInputFormat`
-
-          The input format for the custom tool. Default is unconstrained text.
-
       - `Namespace object { description, name, tools, type }`
 
         Groups function/custom tools under a shared namespace.
-
-        - `description: string`
-
-          A description of the namespace shown to the model.
-
-        - `name: string`
-
-          The namespace name used in tool calls (for example, `crm`).
-
-          `minLength: 1`
-
-        - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-          The function/custom tools available inside this namespace.
-
-          `minItems: 1`
-
-          - `Function object { name, type, allowed_callers, 6 more }`
-
-            - `name: string`
-
-              `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-            - `type: "function" (default: "function")`
-
-              - `"function"`
-
-            - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-              The tool invocation context(s).
-
-              `minItems: 1`
-
-              - `"direct"`
-
-              - `"programmatic"`
-
-            - `async: optional boolean`
-
-              Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-            - `defer_loading: optional boolean`
-
-              Whether this function should be deferred and discovered via tool search.
-
-            - `description: optional string or null`
-
-            - `output_schema: optional map[unknown] or null`
-
-              A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-            - `parameters: optional unknown or null`
-
-            - `strict: optional boolean or null`
-
-              Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-          - `Custom object { name, type, allowed_callers, 4 more }`
-
-            A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-            - `name: string`
-
-              The name of the custom tool, used to identify it in tool calls.
-
-            - `type: "custom" (default: "custom")`
-
-              The type of the custom tool. Always `custom`.
-
-              - `"custom"`
-
-            - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-              The tool invocation context(s).
-
-              `minItems: 1`
-
-              - `"direct"`
-
-              - `"programmatic"`
-
-            - `async: optional boolean`
-
-              Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-            - `defer_loading: optional boolean`
-
-              Whether this tool should be deferred and discovered via tool search.
-
-            - `description: optional string`
-
-              Optional description of the custom tool, used to provide more context.
-
-            - `format: optional CustomToolInputFormat`
-
-              The input format for the custom tool. Default is unconstrained text.
-
-        - `type: "namespace" (default: "namespace")`
-
-          The type of the tool. Always `namespace`.
-
-          - `"namespace"`
 
       - `ToolSearch object { type, description, execution, parameters }`
 
         Hosted or BYOT tool search configuration for deferred tools.
 
-        - `type: "tool_search" (default: "tool_search")`
-
-          The type of the tool. Always `tool_search`.
-
-          - `"tool_search"`
-
-        - `description: optional string or null`
-
-          Description shown to the model for a client-executed tool search tool.
-
-        - `execution: optional "server" or "client"`
-
-          Whether tool search is executed by the server or by the client.
-
-          - `"server"`
-
-          - `"client"`
-
-        - `parameters: optional unknown or null`
-
-          Parameter schema for a client-executed tool search tool.
-
       - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
         This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-        - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-          The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-          - `"web_search_preview"`
-
-          - `"web_search_preview_2025_03_11"`
-
-        - `search_content_types: optional array of "text" or "image"`
-
-          - `"text"`
-
-          - `"image"`
-
-        - `search_context_size: optional "low" or "medium" or "high"`
-
-          High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-          - `"low"`
-
-          - `"medium"`
-
-          - `"high"`
-
-        - `user_location: optional object { type, city, country, 2 more }  or null`
-
-          The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-          - `type: "approximate" (default: "approximate")`
-
-            The type of location approximation. Always `approximate`.
-
-            - `"approximate"`
-
-          - `city: optional string or null`
-
-            Free text input for the city of the user, e.g. `San Francisco`.
-
-          - `country: optional string or null`
-
-            The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-          - `region: optional string or null`
-
-            Free text input for the region of the user, e.g. `California`.
-
-          - `timezone: optional string or null`
-
-            The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
       - `ApplyPatch object { type, allowed_callers }`
 
         Allows the assistant to create, delete, or update files using unified diffs.
-
-        - `type: "apply_patch" (default: "apply_patch")`
-
-          The type of the tool. Always `apply_patch`.
-
-          - `"apply_patch"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
 
     - `type: "additional_tools" (default: "additional_tools")`
 
@@ -64983,6 +61781,182 @@ Schema name: `ResponseOutputItemAddedEvent`
     - `created_by: optional string`
 
       The identifier of the actor that created the item.
+
+  - `VideoMetadataCall object { id, call_id, execution, 3 more }`
+
+    A request to return the source video's metadata.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `execution: "client" or "server"`
+
+      - `"client"`
+
+      - `"server"`
+
+    - `type: "video_metadata_call" (default: "video_metadata_call")`
+
+      - `"video_metadata_call"`
+
+    - `file_id: optional string`
+
+      The uploaded video file ID for a server read.
+
+    - `video_id: optional string`
+
+  - `VideoMetadataCallOutput object { id, call_id, execution, 2 more }`
+
+    Metadata returned in response to a video call.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `execution: "client" or "server"`
+
+      - `"client"`
+
+      - `"server"`
+
+    - `output: ResponseVideoMetadata or string`
+
+      Properties of the source video.
+
+      - `ResponseVideoMetadata object { duration_seconds, has_audio, height, 2 more }`
+
+        Properties of the source video.
+
+        - `duration_seconds: number`
+
+        - `has_audio: boolean`
+
+        - `height: integer`
+
+        - `width: integer`
+
+        - `source_fps: optional number`
+
+      - `string`
+
+    - `type: "video_metadata_call_output" (default: "video_metadata_call_output")`
+
+      - `"video_metadata_call_output"`
+
+  - `VideoReadCall object { id, call_id, status, 9 more }`
+
+    A request to read an interval of video.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `status: "in_progress" or "completed" or "incomplete"`
+
+      - `"in_progress"`
+
+      - `"completed"`
+
+      - `"incomplete"`
+
+    - `type: "video_read_call" (default: "video_read_call")`
+
+      - `"video_read_call"`
+
+    - `compression: optional number`
+
+    - `end_seconds: optional number`
+
+    - `execution: optional "client" or "server"`
+
+      - `"client"`
+
+      - `"server"`
+
+    - `file_id: optional string`
+
+      The uploaded video file ID for a server read.
+
+    - `frames: optional object { fps, crop, size }`
+
+      Frame sampling, resizing, and crop options for a video read.
+
+      - `fps: number`
+
+      - `crop: optional object { height, width, x, y }`
+
+        - `height: integer`
+
+        - `width: integer`
+
+        - `x: integer`
+
+        - `y: integer`
+
+      - `size: optional object { height, width }`
+
+        - `height: integer`
+
+        - `width: integer`
+
+    - `modalities: optional array of "frames" or "audio"`
+
+      - `"frames"`
+
+      - `"audio"`
+
+    - `start_seconds: optional number`
+
+    - `video_id: optional string`
+
+  - `VideoReadCallOutput object { id, call_id, execution, 3 more }`
+
+    Frames, audio, or a diagnostic returned in response to a video read call.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `execution: "client" or "server"`
+
+      - `"client"`
+
+      - `"server"`
+
+    - `status: "in_progress" or "completed" or "incomplete"`
+
+      - `"in_progress"`
+
+      - `"completed"`
+
+      - `"incomplete"`
+
+    - `type: "video_read_call_output" (default: "video_read_call_output")`
+
+      - `"video_read_call_output"`
+
+    - `output: optional ResponseVideoMedia or string`
+
+      Timestamped frames and audio for a requested video interval.
+
+      - `ResponseVideoMedia object { audio, frames }`
+
+        Timestamped frames and audio for a requested video interval.
+
+        - `audio: optional object { start_seconds, audio_url }`
+
+          - `start_seconds: number`
+
+          - `audio_url: optional string`
+
+        - `frames: optional array of object { timestamp_seconds, image_url }`
+
+          - `timestamp_seconds: number`
+
+          - `image_url: optional string`
+
+      - `string`
 
 - `output_index: integer`
 
@@ -65580,7 +62554,7 @@ Schema name: `ResponseOutputItemDoneEvent`
 
       The namespace of the tool that produced the output.
 
-  - `WebSearchCall object { id, status, type, action }`
+  - `WebSearchCall object { id, status, type, 2 more }`
 
     The results of a web search tool call. See the
     [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -65683,6 +62657,74 @@ Schema name: `ResponseOutputItemDoneEvent`
           The URL of the page searched for the pattern, when available.
 
           `format: uri`
+
+    - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+      - `TextResult object { type, snippet, title, url }`
+
+        - `type: "text_result" (default: "text_result")`
+
+          - `"text_result"`
+
+        - `snippet: optional string`
+
+          The snippet of the webpage result.
+
+        - `title: optional string`
+
+          The title of the webpage result.
+
+        - `url: optional string`
+
+          The URL of the webpage result.
+
+          `format: uri`
+
+      - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+        - `caption: string or null`
+
+          An optional caption describing the image result.
+
+        - `image_url: string`
+
+          The canonical image URL for the result.
+
+          `format: uri`
+
+        - `source_website_url: string`
+
+          The source website that published the image.
+
+          `format: uri`
+
+        - `thumbnail_url: string or null`
+
+          An optional thumbnail URL for the image result.
+
+          `format: uri`
+
+        - `type: "image_result" (default: "image_result")`
+
+          The result type. Always `image_result`.
+
+          - `"image_result"`
+
+        - `image_height: optional integer`
+
+          Indexed original image height in pixels, when available. May differ from the current asset.
+
+        - `image_width: optional integer`
+
+          Indexed original image width in pixels, when available. May differ from the current asset.
+
+        - `thumbnail_height: optional integer`
+
+          Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+        - `thumbnail_width: optional integer`
+
+          Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
   - `ComputerCall object { id, call_id, pending_safety_checks, 4 more }`
 
@@ -66105,6 +63147,78 @@ Schema name: `ResponseOutputItemDoneEvent`
 
       - `"incomplete"`
 
+  - `ReasoningDeadline object { id, deadline, reason, type }`
+
+    The UTC deadline for the current turn of persistent reasoning.
+
+    - `id: string`
+
+    - `deadline: string`
+
+      RFC 3339 timestamp in UTC.
+
+      `pattern: Z$`
+
+    - `reason: "activated" or "turn_start" or "updated"`
+
+      `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+
+      - `"activated"`
+
+      - `"turn_start"`
+
+      - `"updated"`
+
+    - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+      - `"reasoning_deadline"`
+
+  - `CurrentTimeReminder object { id, current_time, type }`
+
+    A reminder of the current UTC time that the server supplied to the model.
+
+    - `id: string`
+
+    - `current_time: string`
+
+      RFC 3339 timestamp in UTC.
+
+      `pattern: Z$`
+
+    - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+      - `"current_time_reminder"`
+
+  - `ClockCall object { id, call_id, type }`
+
+    A call to the hosted clock. The server provides the result automatically.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `type: "clock_call" (default: "clock_call")`
+
+      - `"clock_call"`
+
+  - `ClockCallOutput object { id, call_id, output, type }`
+
+    The UTC time returned by the hosted clock for the matching `call_id`.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `output: string`
+
+      RFC 3339 timestamp in UTC.
+
+      `pattern: Z$`
+
+    - `type: "clock_call_output" (default: "clock_call_output")`
+
+      - `"clock_call_output"`
+
   - `Program object { id, call_id, code, 2 more }`
 
     - `id: string`
@@ -66227,7 +63341,7 @@ Schema name: `ResponseOutputItemDoneEvent`
 
       - `"incomplete"`
 
-    - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+    - `tools: array of ReplayTool`
 
       The loaded tool definitions returned by tool search.
 
@@ -66444,7 +63558,7 @@ Schema name: `ResponseOutputItemDoneEvent`
 
           - `"computer_use_preview"`
 
-      - `WebSearch object { type, external_web_access, filters, 2 more }`
+      - `WebSearch object { type, external_web_access, filters, 4 more }`
 
         Search the Internet for sources related to the prompt. Learn more about the
         [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -66471,6 +63585,30 @@ Schema name: `ResponseOutputItemDoneEvent`
             Subdomains of the provided domains are allowed as well.
 
             Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+        - `image_settings: optional object { caption, max_results }`
+
+          Image settings applied to web search.
+
+          - `caption: optional boolean or null`
+
+            Whether to include captions for image results.
+
+          - `max_results: optional integer or null`
+
+            The maximum number of image results to return.
+
+            `minimum: 1`
+
+        - `search_content_types: optional array of "text" or "image"`
+
+          The content types to include in web search results.
+
+          `minItems: 1`
+
+          - `"text"`
+
+          - `"image"`
 
         - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -67411,6 +64549,8 @@ Schema name: `ResponseOutputItemDoneEvent`
 
         - `search_content_types: optional array of "text" or "image"`
 
+          Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
           - `"text"`
 
           - `"image"`
@@ -67507,7 +64647,7 @@ Schema name: `ResponseOutputItemDoneEvent`
 
       - `"tool"`
 
-    - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+    - `tools: array of ReplayTool`
 
       The additional tool definitions made available at this item.
 
@@ -67515,970 +64655,61 @@ Schema name: `ResponseOutputItemDoneEvent`
 
         Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-        - `name: string`
-
-          The name of the function to call.
-
-        - `parameters: map[unknown] or null`
-
-          A JSON schema object describing the parameters of the function.
-
-        - `strict: boolean or null`
-
-          Whether strict parameter validation is enforced for this function tool.
-
-        - `type: "function" (default: "function")`
-
-          The type of the function tool. Always `function`.
-
-          - `"function"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          - `"direct"`
-
-          - `"programmatic"`
-
-        - `async: optional boolean`
-
-        - `defer_loading: optional boolean`
-
-          Whether this function is deferred and loaded via tool search.
-
-        - `description: optional string or null`
-
-          A description of the function. Used by the model to determine whether or not to call the function.
-
-        - `output_schema: optional map[unknown] or null`
-
-          A JSON schema object describing the JSON value encoded in string outputs for this function.
-
       - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
         A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-        - `type: "file_search" (default: "file_search")`
-
-          The type of the file search tool. Always `file_search`.
-
-          - `"file_search"`
-
-        - `vector_store_ids: array of string`
-
-          The IDs of the vector stores to search.
-
-        - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-          A filter to apply.
-
-          - `ComparisonFilter object { key, type, value }`
-
-            A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-          - `CompoundFilter object { filters, type }`
-
-            Combine multiple filters using `and` or `or`.
-
-        - `max_num_results: optional integer`
-
-          The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-        - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-          Ranking options for search.
-
-          - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-            Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-            - `embedding_weight: number`
-
-              The weight of the embedding in the reciprocal ranking fusion.
-
-            - `text_weight: number`
-
-              The weight of the text in the reciprocal ranking fusion.
-
-          - `ranker: optional "auto" or "default-2024-11-15"`
-
-            The ranker to use for the file search.
-
-            - `"auto"`
-
-            - `"default-2024-11-15"`
-
-          - `score_threshold: optional number`
-
-            The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
       - `Computer object { type }`
 
         A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-        - `type: "computer" (default: "computer")`
-
-          The type of the computer tool. Always `computer`.
-
-          - `"computer"`
-
       - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
         A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-        - `display_height: integer`
-
-          The height of the computer display.
-
-        - `display_width: integer`
-
-          The width of the computer display.
-
-        - `environment: "windows" or "mac" or "linux" or 2 more`
-
-          The type of computer environment to control.
-
-          - `"windows"`
-
-          - `"mac"`
-
-          - `"linux"`
-
-          - `"ubuntu"`
-
-          - `"browser"`
-
-        - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-          The type of the computer use tool. Always `computer_use_preview`.
-
-          - `"computer_use_preview"`
-
-      - `WebSearch object { type, external_web_access, filters, 2 more }`
+      - `WebSearch object { type, external_web_access, filters, 4 more }`
 
         Search the Internet for sources related to the prompt. Learn more about the
         [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-        - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-          The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-          - `"web_search"`
-
-          - `"web_search_2025_08_26"`
-
-        - `external_web_access: optional boolean (default: true)`
-
-          Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-        - `filters: optional object { allowed_domains }  or null`
-
-          Filters for the search.
-
-          - `allowed_domains: optional array of string or null (default: [])`
-
-            Allowed domains for the search. If not provided, all domains are allowed.
-            Subdomains of the provided domains are allowed as well.
-
-            Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-        - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-          High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-          - `"low"`
-
-          - `"medium"`
-
-          - `"high"`
-
-        - `user_location: optional object { city, country, region, 2 more }  or null`
-
-          The approximate location of the user. If omitted or null, defaults to the
-          United States. To avoid this fallback, pass `{"type": "approximate"}` without
-          location fields. To localize results, provide the relevant location fields.
-
-          - `city: optional string or null`
-
-            Free text input for the city of the user, e.g. `San Francisco`.
-
-          - `country: optional string or null`
-
-            The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-          - `region: optional string or null`
-
-            Free text input for the region of the user, e.g. `California`.
-
-          - `timezone: optional string or null`
-
-            The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-          - `type: optional "approximate" (default: "approximate")`
-
-            The type of location approximation. Always `approximate`.
-
-            - `"approximate"`
 
       - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
         Give the model access to additional tools via remote Model Context Protocol
         (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-        - `server_label: string`
-
-          A label for this MCP server, used to identify it in tool calls.
-
-        - `type: "mcp"`
-
-          The type of the MCP tool. Always `mcp`.
-
-          - `"mcp"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
-
-        - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-          List of allowed tool names or a filter object.
-
-          - `McpAllowedTools = array of string`
-
-            A string array of allowed tool names
-
-          - `McpToolFilter object { read_only, tool_names }`
-
-            A filter object to specify which tools are allowed.
-
-            - `read_only: optional boolean`
-
-              Indicates whether or not a tool modifies data or is read-only. If an
-              MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-              it will match this filter.
-
-            - `tool_names: optional array of string`
-
-              List of allowed tool names.
-
-        - `authorization: optional string`
-
-          An OAuth access token that can be used with a remote MCP server, either
-          with a custom MCP server URL or a service connector. Your application
-          must handle the OAuth authorization flow and provide the token here.
-
-        - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-          Identifier for service connectors, like those available in ChatGPT. One of
-          `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-          about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-          This field is deprecated for models released after September 1, 2026.
-          Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-          connect through a Secure MCP Tunnel.
-
-          Currently supported `connector_id` values are:
-
-          - Dropbox: `connector_dropbox`
-          - Gmail: `connector_gmail`
-          - Google Calendar: `connector_googlecalendar`
-          - Google Drive: `connector_googledrive`
-          - Microsoft Teams: `connector_microsoftteams`
-          - Outlook Calendar: `connector_outlookcalendar`
-          - Outlook Email: `connector_outlookemail`
-          - SharePoint: `connector_sharepoint`
-
-          - `"connector_dropbox"`
-
-          - `"connector_gmail"`
-
-          - `"connector_googlecalendar"`
-
-          - `"connector_googledrive"`
-
-          - `"connector_microsoftteams"`
-
-          - `"connector_outlookcalendar"`
-
-          - `"connector_outlookemail"`
-
-          - `"connector_sharepoint"`
-
-        - `defer_loading: optional boolean`
-
-          Whether this MCP tool is deferred and discovered via tool search.
-
-        - `headers: optional map[string] or null`
-
-          Optional HTTP headers to send to the MCP server. Use for authentication
-          or other purposes.
-
-        - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-          Specify which of the MCP server's tools require approval.
-
-          - `McpToolApprovalFilter object { always, never }`
-
-            Specify which of the MCP server's tools require approval. Can be
-            `always`, `never`, or a filter object associated with tools
-            that require approval.
-
-            - `always: optional object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-            - `never: optional object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `McpToolApprovalSetting = "always" or "never"`
-
-            Specify a single approval policy for all tools. One of `always` or
-            `never`. When set to `always`, all tools will require approval. When
-            set to `never`, all tools will not require approval.
-
-            - `"always"`
-
-            - `"never"`
-
-        - `server_description: optional string`
-
-          Optional description of the MCP server, used to provide more context.
-
-        - `server_url: optional string`
-
-          The URL for the MCP server. One of `server_url`, `connector_id`, or
-          `tunnel_id` must be provided.
-
-          `format: uri`
-
-        - `tunnel_id: optional string`
-
-          The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-          `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-          `pattern: ^tunnel_[a-z0-9]{32}$`
-
       - `CodeInterpreter object { container, type, allowed_callers }`
 
         A tool that runs Python code to help generate a response to a prompt.
 
-        - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-          The code interpreter container. Can be a container ID or an object that
-          specifies uploaded file IDs to make available to your code, along with an
-          optional `memory_limit` setting.
-
-          - `string`
-
-            The container ID.
-
-          - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-            Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-            - `type: "auto" (default: "auto")`
-
-              Always `auto`.
-
-              - `"auto"`
-
-            - `file_ids: optional array of string`
-
-              An optional list of uploaded files to make available to your code.
-
-              `maxItems: 50`
-
-            - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-              The memory limit for the code interpreter container.
-
-              - `"1g"`
-
-              - `"4g"`
-
-              - `"16g"`
-
-              - `"64g"`
-
-            - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-              Network access policy for the container.
-
-              - `ContainerNetworkPolicyDisabled object { type }`
-
-              - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-        - `type: "code_interpreter"`
-
-          The type of the code interpreter tool. Always `code_interpreter`.
-
-          - `"code_interpreter"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
-
       - `ProgrammaticToolCalling object { type }`
-
-        - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-          The type of the tool. Always `programmatic_tool_calling`.
-
-          - `"programmatic_tool_calling"`
 
       - `ImageGeneration object { type, action, background, 13 more }`
 
         A tool that generates images using the GPT image models.
 
-        - `type: "image_generation"`
-
-          The type of the image generation tool. Always `image_generation`.
-
-          - `"image_generation"`
-
-        - `action: optional "generate" or "edit" or "auto"`
-
-          Whether to generate a new image or edit an existing image. Default: `auto`.
-
-          - `"generate"`
-
-          - `"edit"`
-
-          - `"auto"`
-
-        - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-          Set the background of the generated image. One of `transparent`, `opaque`,
-          or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-          their `2026-09-08` snapshots, support `opaque` and `transparent`
-          backgrounds. Transparent backgrounds are available for supported GPT Image
-          models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-          preview. When using `transparent`, set the output format to `png` or `webp`.
-          Default: `auto`.
-
-          - `"transparent"`
-
-          - `"opaque"`
-
-          - `"auto"`
-
-        - `complexity: optional "low" or "medium" or "high"`
-
-          Computation spent planning the image, independently of rendering quality.
-          Overrides the outer response's `reasoning.effort` for image generation.
-          When omitted, inherits a supported outer reasoning effort or uses the
-          image model's configured default.
-          For SVG output, controls the reference image, not the SVG author's
-          reasoning.
-
-          - `"low"`
-
-          - `"medium"`
-
-          - `"high"`
-
-        - `frame_count: optional integer (default: 9)`
-
-          Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-          `minimum: 2`, `maximum: 16`
-
-        - `frame_duration_ms: optional integer (default: 200)`
-
-          Duration of each GIF frame in milliseconds, rounded to 10 ms.
-          Requires `output_format` to be `gif`. Default: 200.
-
-          `minimum: 20`, `maximum: 2000`
-
-        - `input_fidelity: optional "high" or "low" or null`
-
-          Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-          - `"high"`
-
-          - `"low"`
-
-        - `input_image_mask: optional object { file_id, image_url }`
-
-          Optional mask for inpainting. Contains `image_url`
-          (string, optional) and `file_id` (string, optional).
-
-          - `file_id: optional string`
-
-            File ID for the mask image.
-
-          - `image_url: optional string`
-
-            Base64-encoded mask image.
-
-        - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-          The image generation model to use. One of `gpt-image-1-mini`,
-          `gpt-image-1.5`, `gpt-image-2`,
-          `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-          `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-          `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-          `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-          `gpt-image-2.6-sunburst`.
-
-          `gpt-image-1` was shut down on October 23, 2026. Use
-          `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-          - `string`
-
-          - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `"gpt-image-1"`
-
-            - `"gpt-image-1-mini"`
-
-            - `"gpt-image-2"`
-
-            - `"gpt-image-2-2026-04-21"`
-
-            - `"gpt-image-2.5-sunburst"`
-
-            - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-            - `"gpt-image-2.5-flare"`
-
-            - `"gpt-image-2.5-flare-2026-09-08"`
-
-            - `"gpt-image-2.6-sunburst"`
-
-            - `"gpt-image-2.6-flare"`
-
-            - `"gpt-image-1.5"`
-
-            - `"chatgpt-image-latest"`
-
-        - `moderation: optional "auto" or "low" (default: "auto")`
-
-          Moderation level for the generated image. Default: `auto`.
-
-          - `"auto"`
-
-          - `"low"`
-
-        - `output_compression: optional integer (default: 100)`
-
-          Compression level for the output image. Default: 100.
-
-          `minimum: 0`, `maximum: 100`
-
-        - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-          The output format of the generated image. One of `png`, `webp`, `jpeg`,
-          `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-          that supports the selected format. GIF output does not support
-          partial image streaming (`partial_images` greater than `0`),
-          `input_image_mask`, or custom `output_compression`.
-          Responses lifecycle events can still be streamed for GIF output.
-
-          - `"png"`
-
-          - `"webp"`
-
-          - `"jpeg"`
-
-          - `"gif"`
-
-          - `"svg"`
-
-        - `partial_images: optional integer (default: 0)`
-
-          Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-          `minimum: 0`, `maximum: 3`
-
-        - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-          The quality of the generated image. The GPT image models support `low`,
-          `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-          including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-          Default: `auto`.
-
-          - `"low"`
-
-          - `"medium"`
-
-          - `"high"`
-
-          - `"xhigh"`
-
-          - `"max"`
-
-          - `"auto"`
-
-        - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-          The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-          - `string`
-
-          - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `"1024x1024"`
-
-            - `"1024x1536"`
-
-            - `"1536x1024"`
-
-            - `"auto"`
-
-        - `svg: optional object { model, reasoning }`
-
-          SVG author model settings. Requires `output_format` to be `svg`.
-          When SVG model selection is enabled, omitting this object uses the
-          outer response model. Otherwise, the default SVG author is used and
-          explicit model overrides are unavailable.
-
-          - `model: optional string`
-
-            `minLength: 1`
-
-          - `reasoning: optional object { effort }  or null`
-
-            Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-            - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-              Controls how much effort the model should spend on reasoning for this request.
-
-              - `"none"`
-
-              - `"minimal"`
-
-              - `"low"`
-
-              - `"medium"`
-
-              - `"high"`
-
-              - `"xhigh"`
-
-              - `"max"`
-
       - `Shell object { type, allowed_callers, environment }`
 
         A tool that allows the model to execute shell commands.
-
-        - `type: "shell" (default: "shell")`
-
-          The type of the shell tool. Always `shell`.
-
-          - `"shell"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
-
-        - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-          - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-          - `LocalEnvironment object { type, skills }`
-
-          - `ContainerReference object { container_id, type }`
 
       - `Custom object { name, type, allowed_callers, 4 more }`
 
         A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-        - `name: string`
-
-          The name of the custom tool, used to identify it in tool calls.
-
-        - `type: "custom" (default: "custom")`
-
-          The type of the custom tool. Always `custom`.
-
-          - `"custom"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
-
-        - `async: optional boolean`
-
-          Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-        - `defer_loading: optional boolean`
-
-          Whether this tool should be deferred and discovered via tool search.
-
-        - `description: optional string`
-
-          Optional description of the custom tool, used to provide more context.
-
-        - `format: optional CustomToolInputFormat`
-
-          The input format for the custom tool. Default is unconstrained text.
-
       - `Namespace object { description, name, tools, type }`
 
         Groups function/custom tools under a shared namespace.
-
-        - `description: string`
-
-          A description of the namespace shown to the model.
-
-        - `name: string`
-
-          The namespace name used in tool calls (for example, `crm`).
-
-          `minLength: 1`
-
-        - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-          The function/custom tools available inside this namespace.
-
-          `minItems: 1`
-
-          - `Function object { name, type, allowed_callers, 6 more }`
-
-            - `name: string`
-
-              `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-            - `type: "function" (default: "function")`
-
-              - `"function"`
-
-            - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-              The tool invocation context(s).
-
-              `minItems: 1`
-
-              - `"direct"`
-
-              - `"programmatic"`
-
-            - `async: optional boolean`
-
-              Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-            - `defer_loading: optional boolean`
-
-              Whether this function should be deferred and discovered via tool search.
-
-            - `description: optional string or null`
-
-            - `output_schema: optional map[unknown] or null`
-
-              A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-            - `parameters: optional unknown or null`
-
-            - `strict: optional boolean or null`
-
-              Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-          - `Custom object { name, type, allowed_callers, 4 more }`
-
-            A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-            - `name: string`
-
-              The name of the custom tool, used to identify it in tool calls.
-
-            - `type: "custom" (default: "custom")`
-
-              The type of the custom tool. Always `custom`.
-
-              - `"custom"`
-
-            - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-              The tool invocation context(s).
-
-              `minItems: 1`
-
-              - `"direct"`
-
-              - `"programmatic"`
-
-            - `async: optional boolean`
-
-              Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-            - `defer_loading: optional boolean`
-
-              Whether this tool should be deferred and discovered via tool search.
-
-            - `description: optional string`
-
-              Optional description of the custom tool, used to provide more context.
-
-            - `format: optional CustomToolInputFormat`
-
-              The input format for the custom tool. Default is unconstrained text.
-
-        - `type: "namespace" (default: "namespace")`
-
-          The type of the tool. Always `namespace`.
-
-          - `"namespace"`
 
       - `ToolSearch object { type, description, execution, parameters }`
 
         Hosted or BYOT tool search configuration for deferred tools.
 
-        - `type: "tool_search" (default: "tool_search")`
-
-          The type of the tool. Always `tool_search`.
-
-          - `"tool_search"`
-
-        - `description: optional string or null`
-
-          Description shown to the model for a client-executed tool search tool.
-
-        - `execution: optional "server" or "client"`
-
-          Whether tool search is executed by the server or by the client.
-
-          - `"server"`
-
-          - `"client"`
-
-        - `parameters: optional unknown or null`
-
-          Parameter schema for a client-executed tool search tool.
-
       - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
         This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-        - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-          The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-          - `"web_search_preview"`
-
-          - `"web_search_preview_2025_03_11"`
-
-        - `search_content_types: optional array of "text" or "image"`
-
-          - `"text"`
-
-          - `"image"`
-
-        - `search_context_size: optional "low" or "medium" or "high"`
-
-          High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-          - `"low"`
-
-          - `"medium"`
-
-          - `"high"`
-
-        - `user_location: optional object { type, city, country, 2 more }  or null`
-
-          The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-          - `type: "approximate" (default: "approximate")`
-
-            The type of location approximation. Always `approximate`.
-
-            - `"approximate"`
-
-          - `city: optional string or null`
-
-            Free text input for the city of the user, e.g. `San Francisco`.
-
-          - `country: optional string or null`
-
-            The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-          - `region: optional string or null`
-
-            Free text input for the region of the user, e.g. `California`.
-
-          - `timezone: optional string or null`
-
-            The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
       - `ApplyPatch object { type, allowed_callers }`
 
         Allows the assistant to create, delete, or update files using unified diffs.
-
-        - `type: "apply_patch" (default: "apply_patch")`
-
-          The type of the tool. Always `apply_patch`.
-
-          - `"apply_patch"`
-
-        - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-          The tool invocation context(s).
-
-          `minItems: 1`
-
-          - `"direct"`
-
-          - `"programmatic"`
 
     - `type: "additional_tools" (default: "additional_tools")`
 
@@ -69389,6 +65620,182 @@ Schema name: `ResponseOutputItemDoneEvent`
     - `created_by: optional string`
 
       The identifier of the actor that created the item.
+
+  - `VideoMetadataCall object { id, call_id, execution, 3 more }`
+
+    A request to return the source video's metadata.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `execution: "client" or "server"`
+
+      - `"client"`
+
+      - `"server"`
+
+    - `type: "video_metadata_call" (default: "video_metadata_call")`
+
+      - `"video_metadata_call"`
+
+    - `file_id: optional string`
+
+      The uploaded video file ID for a server read.
+
+    - `video_id: optional string`
+
+  - `VideoMetadataCallOutput object { id, call_id, execution, 2 more }`
+
+    Metadata returned in response to a video call.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `execution: "client" or "server"`
+
+      - `"client"`
+
+      - `"server"`
+
+    - `output: ResponseVideoMetadata or string`
+
+      Properties of the source video.
+
+      - `ResponseVideoMetadata object { duration_seconds, has_audio, height, 2 more }`
+
+        Properties of the source video.
+
+        - `duration_seconds: number`
+
+        - `has_audio: boolean`
+
+        - `height: integer`
+
+        - `width: integer`
+
+        - `source_fps: optional number`
+
+      - `string`
+
+    - `type: "video_metadata_call_output" (default: "video_metadata_call_output")`
+
+      - `"video_metadata_call_output"`
+
+  - `VideoReadCall object { id, call_id, status, 9 more }`
+
+    A request to read an interval of video.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `status: "in_progress" or "completed" or "incomplete"`
+
+      - `"in_progress"`
+
+      - `"completed"`
+
+      - `"incomplete"`
+
+    - `type: "video_read_call" (default: "video_read_call")`
+
+      - `"video_read_call"`
+
+    - `compression: optional number`
+
+    - `end_seconds: optional number`
+
+    - `execution: optional "client" or "server"`
+
+      - `"client"`
+
+      - `"server"`
+
+    - `file_id: optional string`
+
+      The uploaded video file ID for a server read.
+
+    - `frames: optional object { fps, crop, size }`
+
+      Frame sampling, resizing, and crop options for a video read.
+
+      - `fps: number`
+
+      - `crop: optional object { height, width, x, y }`
+
+        - `height: integer`
+
+        - `width: integer`
+
+        - `x: integer`
+
+        - `y: integer`
+
+      - `size: optional object { height, width }`
+
+        - `height: integer`
+
+        - `width: integer`
+
+    - `modalities: optional array of "frames" or "audio"`
+
+      - `"frames"`
+
+      - `"audio"`
+
+    - `start_seconds: optional number`
+
+    - `video_id: optional string`
+
+  - `VideoReadCallOutput object { id, call_id, execution, 3 more }`
+
+    Frames, audio, or a diagnostic returned in response to a video read call.
+
+    - `id: string`
+
+    - `call_id: string`
+
+    - `execution: "client" or "server"`
+
+      - `"client"`
+
+      - `"server"`
+
+    - `status: "in_progress" or "completed" or "incomplete"`
+
+      - `"in_progress"`
+
+      - `"completed"`
+
+      - `"incomplete"`
+
+    - `type: "video_read_call_output" (default: "video_read_call_output")`
+
+      - `"video_read_call_output"`
+
+    - `output: optional ResponseVideoMedia or string`
+
+      Timestamped frames and audio for a requested video interval.
+
+      - `ResponseVideoMedia object { audio, frames }`
+
+        Timestamped frames and audio for a requested video interval.
+
+        - `audio: optional object { start_seconds, audio_url }`
+
+          - `start_seconds: number`
+
+          - `audio_url: optional string`
+
+        - `frames: optional array of object { timestamp_seconds, image_url }`
+
+          - `timestamp_seconds: number`
+
+          - `image_url: optional string`
+
+      - `string`
 
 - `output_index: integer`
 
@@ -71989,7 +68396,7 @@ Schema name: `ResponseQueuedEvent`
 
     Details about why the response is incomplete.
 
-    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or "steered"`
+    - `reason: optional "max_output_tokens" or "max_messages" or "content_filter" or 2 more`
 
       The reason why the response is incomplete. `steered` means
       the response stopped at a safe output boundary after a
@@ -72004,7 +68411,9 @@ Schema name: `ResponseQueuedEvent`
 
       - `"steered"`
 
-  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more or null`
+      - `"reasoning_deadline_exceeded"`
+
+  - `instructions: string or array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more or null`
 
     A system (or developer) message inserted into the model's context.
 
@@ -72017,7 +68426,7 @@ Schema name: `ResponseQueuedEvent`
       A text input to the model, equivalent to a text input with the
       `developer` role.
 
-    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 28 more`
+    - `InputItemList = array of EasyInputMessage or Message { content, role, status, type }  or ResponseOutputMessage or 32 more`
 
       A list of one or many input items to the model, containing
       different content types.
@@ -72032,7 +68441,7 @@ Schema name: `ResponseQueuedEvent`
 
         - `content: string or ResponseInputMessageContentList`
 
-          Text, image, or audio input to the model, used to generate a response.
+          Text, image, or file input to the model, used to generate a response.
           Can also contain previous assistant responses.
 
           - `TextInput = string`
@@ -72861,7 +69270,7 @@ Schema name: `ResponseQueuedEvent`
 
           - `"incomplete"`
 
-      - `WebSearchCall object { id, status, type, action }`
+      - `WebSearchCall object { id, status, type, 2 more }`
 
         The results of a web search tool call. See the
         [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -72964,6 +69373,74 @@ Schema name: `ResponseQueuedEvent`
               The URL of the page searched for the pattern, when available.
 
               `format: uri`
+
+        - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+          - `TextResult object { type, snippet, title, url }`
+
+            - `type: "text_result" (default: "text_result")`
+
+              - `"text_result"`
+
+            - `snippet: optional string`
+
+              The snippet of the webpage result.
+
+            - `title: optional string`
+
+              The title of the webpage result.
+
+            - `url: optional string`
+
+              The URL of the webpage result.
+
+              `format: uri`
+
+          - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+            - `caption: string or null`
+
+              An optional caption describing the image result.
+
+            - `image_url: string`
+
+              The canonical image URL for the result.
+
+              `format: uri`
+
+            - `source_website_url: string`
+
+              The source website that published the image.
+
+              `format: uri`
+
+            - `thumbnail_url: string or null`
+
+              An optional thumbnail URL for the image result.
+
+              `format: uri`
+
+            - `type: "image_result" (default: "image_result")`
+
+              The result type. Always `image_result`.
+
+              - `"image_result"`
+
+            - `image_height: optional integer`
+
+              Indexed original image height in pixels, when available. May differ from the current asset.
+
+            - `image_width: optional integer`
+
+              Indexed original image width in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_height: optional integer`
+
+              Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+            - `thumbnail_width: optional integer`
+
+              Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
       - `FunctionCall object { arguments, call_id, name, 6 more }`
 
@@ -73506,7 +69983,7 @@ Schema name: `ResponseQueuedEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -73533,6 +70010,30 @@ Schema name: `ResponseQueuedEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -74475,6 +70976,8 @@ Schema name: `ResponseQueuedEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -74577,7 +71080,7 @@ Schema name: `ResponseQueuedEvent`
 
           - `"developer"`
 
-        - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+        - `tools: array of ReplayTool`
 
           A list of additional tools made available at this item.
 
@@ -74725,7 +71228,7 @@ Schema name: `ResponseQueuedEvent`
 
               - `"computer_use_preview"`
 
-          - `WebSearch object { type, external_web_access, filters, 2 more }`
+          - `WebSearch object { type, external_web_access, filters, 4 more }`
 
             Search the Internet for sources related to the prompt. Learn more about the
             [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -74752,6 +71255,30 @@ Schema name: `ResponseQueuedEvent`
                 Subdomains of the provided domains are allowed as well.
 
                 Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+            - `image_settings: optional object { caption, max_results }`
+
+              Image settings applied to web search.
+
+              - `caption: optional boolean or null`
+
+                Whether to include captions for image results.
+
+              - `max_results: optional integer or null`
+
+                The maximum number of image results to return.
+
+                `minimum: 1`
+
+            - `search_content_types: optional array of "text" or "image"`
+
+              The content types to include in web search results.
+
+              `minItems: 1`
+
+              - `"text"`
+
+              - `"image"`
 
             - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -75490,6 +72017,8 @@ Schema name: `ResponseQueuedEvent`
 
             - `search_content_types: optional array of "text" or "image"`
 
+              Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
               - `"text"`
 
               - `"image"`
@@ -75575,9 +72104,9 @@ Schema name: `ResponseQueuedEvent`
 
           The unique ID of the configuration update item.
 
-        - `reasoning: optional object { effort }`
+        - `reasoning: optional object { effort, experimental }`
 
-          Updates to reasoning configuration. Only effort is supported.
+          Update the reasoning settings.
 
           - `effort: optional ReasoningEffort or null (default: "medium")`
 
@@ -75597,6 +72126,18 @@ Schema name: `ResponseQueuedEvent`
             - `"xhigh"`
 
             - `"max"`
+
+          - `experimental: optional object { persistent }`
+
+            - `persistent: optional object { deadline }`
+
+              To enable persistent reasoning, set `deadline` to `"24h"`, enable the `clock` tool, and omit `reasoning.effort` or set it to null. Tool results and mid-turn instructions keep the existing deadline. A new user turn after a final answer starts another 24 hours.
+
+              - `deadline: "24h"`
+
+                Allow up to 24 hours for the turn, including time spent waiting for tools. The `reasoning_deadline` item records the exact UTC cutoff.
+
+                - `"24h"`
 
         - `text: optional object { format }`
 
@@ -75717,6 +72258,68 @@ Schema name: `ResponseQueuedEvent`
           - `"completed"`
 
           - `"incomplete"`
+
+      - `ReasoningDeadline object { id, deadline, reason, type }`
+
+        - `id: string`
+
+        - `deadline: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `reason: "activated" or "turn_start" or "updated"`
+
+          - `"activated"`
+
+          - `"turn_start"`
+
+          - `"updated"`
+
+        - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+          - `"reasoning_deadline"`
+
+      - `CurrentTimeReminder object { id, current_time, type }`
+
+        - `id: string`
+
+        - `current_time: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+          - `"current_time_reminder"`
+
+      - `ClockCall object { id, call_id, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `type: "clock_call" (default: "clock_call")`
+
+          - `"clock_call"`
+
+      - `ClockCallOutput object { id, call_id, output, type }`
+
+        - `id: string`
+
+        - `call_id: string`
+
+        - `output: string`
+
+          RFC 3339 timestamp in UTC.
+
+          `pattern: (Z|[+]00:00)$`
+
+        - `type: "clock_call_output" (default: "clock_call_output")`
+
+          - `"clock_call_output"`
 
       - `Compaction object { encrypted_content, type, id }`
 
@@ -76720,18 +73323,20 @@ Schema name: `ResponseQueuedEvent`
 
   - `model: ResponsesModel`
 
-    Model ID used to generate the response, like `gpt-6.2-astra`. OpenAI
+    Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
     characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models)
     to browse and compare available models.
 
     - `string`
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.1-sol" or 89 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 90 more`
 
       - `"gpt-6-astra"`
 
       - `"gpt-6.2-astra"`
+
+      - `"gpt-6.3-astra"`
 
       - `"gpt-6.1-sol"`
 
@@ -76913,7 +73518,7 @@ Schema name: `ResponseQueuedEvent`
 
       - `"gpt-3.5-turbo-16k-0613"`
 
-    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 24 more`
+    - `ResponsesOnlyModel = "o1-pro" or "o1-pro-2025-03-19" or "o3-pro" or 27 more`
 
       - `"o1-pro"`
 
@@ -76968,6 +73573,12 @@ Schema name: `ResponseQueuedEvent`
       - `"gpt-6.2-astra-healthcare"`
 
       - `"gpt-6.2-sol-healthcare"`
+
+      - `"gpt-6.3-astra-healthcare"`
+
+      - `"gpt-6.1-terra-healthcare"`
+
+      - `"gpt-6-luna-healthcare"`
 
   - `object: "response"`
 
@@ -77218,7 +73829,7 @@ Schema name: `ResponseQueuedEvent`
 
         The namespace of the tool that produced the output.
 
-    - `WebSearchCall object { id, status, type, action }`
+    - `WebSearchCall object { id, status, type, 2 more }`
 
       The results of a web search tool call. See the
       [web search guide](https://developers.openai.com/api/docs/guides/tools-web-search) for more information.
@@ -77321,6 +73932,74 @@ Schema name: `ResponseQueuedEvent`
             The URL of the page searched for the pattern, when available.
 
             `format: uri`
+
+      - `results: optional array of TextResult { type, snippet, title, url }  or ImageResult { caption, image_url, source_website_url, 6 more }  or null`
+
+        - `TextResult object { type, snippet, title, url }`
+
+          - `type: "text_result" (default: "text_result")`
+
+            - `"text_result"`
+
+          - `snippet: optional string`
+
+            The snippet of the webpage result.
+
+          - `title: optional string`
+
+            The title of the webpage result.
+
+          - `url: optional string`
+
+            The URL of the webpage result.
+
+            `format: uri`
+
+        - `ImageResult object { caption, image_url, source_website_url, 6 more }`
+
+          - `caption: string or null`
+
+            An optional caption describing the image result.
+
+          - `image_url: string`
+
+            The canonical image URL for the result.
+
+            `format: uri`
+
+          - `source_website_url: string`
+
+            The source website that published the image.
+
+            `format: uri`
+
+          - `thumbnail_url: string or null`
+
+            An optional thumbnail URL for the image result.
+
+            `format: uri`
+
+          - `type: "image_result" (default: "image_result")`
+
+            The result type. Always `image_result`.
+
+            - `"image_result"`
+
+          - `image_height: optional integer`
+
+            Indexed original image height in pixels, when available. May differ from the current asset.
+
+          - `image_width: optional integer`
+
+            Indexed original image width in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_height: optional integer`
+
+            Indexed thumbnail height in pixels, when available. May differ from the current asset.
+
+          - `thumbnail_width: optional integer`
+
+            Indexed thumbnail width in pixels, when available. May differ from the current asset.
 
     - `ComputerCall object { id, call_id, pending_safety_checks, 4 more }`
 
@@ -77497,6 +74176,78 @@ Schema name: `ResponseQueuedEvent`
 
         - `"incomplete"`
 
+    - `ReasoningDeadline object { id, deadline, reason, type }`
+
+      The UTC deadline for the current turn of persistent reasoning.
+
+      - `id: string`
+
+      - `deadline: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `reason: "activated" or "turn_start" or "updated"`
+
+        `activated` starts persistent reasoning, `turn_start` renews it for a new user turn after a final answer, and `updated` records an explicit renewal.
+
+        - `"activated"`
+
+        - `"turn_start"`
+
+        - `"updated"`
+
+      - `type: "reasoning_deadline" (default: "reasoning_deadline")`
+
+        - `"reasoning_deadline"`
+
+    - `CurrentTimeReminder object { id, current_time, type }`
+
+      A reminder of the current UTC time that the server supplied to the model.
+
+      - `id: string`
+
+      - `current_time: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "current_time_reminder" (default: "current_time_reminder")`
+
+        - `"current_time_reminder"`
+
+    - `ClockCall object { id, call_id, type }`
+
+      A call to the hosted clock. The server provides the result automatically.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `type: "clock_call" (default: "clock_call")`
+
+        - `"clock_call"`
+
+    - `ClockCallOutput object { id, call_id, output, type }`
+
+      The UTC time returned by the hosted clock for the matching `call_id`.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `output: string`
+
+        RFC 3339 timestamp in UTC.
+
+        `pattern: Z$`
+
+      - `type: "clock_call_output" (default: "clock_call_output")`
+
+        - `"clock_call_output"`
+
     - `Program object { id, call_id, code, 2 more }`
 
       - `id: string`
@@ -77619,7 +74370,7 @@ Schema name: `ResponseQueuedEvent`
 
         - `"incomplete"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The loaded tool definitions returned by tool search.
 
@@ -77627,970 +74378,61 @@ Schema name: `ResponseQueuedEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "tool_search_output" (default: "tool_search_output")`
 
@@ -78628,7 +74470,7 @@ Schema name: `ResponseQueuedEvent`
 
         - `"tool"`
 
-      - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+      - `tools: array of ReplayTool`
 
         The additional tool definitions made available at this item.
 
@@ -78636,970 +74478,61 @@ Schema name: `ResponseQueuedEvent`
 
           Defines a function in your own code the model can choose to call. Learn more about [function calling](https://developers.openai.com/api/docs/guides/function-calling).
 
-          - `name: string`
-
-            The name of the function to call.
-
-          - `parameters: map[unknown] or null`
-
-            A JSON schema object describing the parameters of the function.
-
-          - `strict: boolean or null`
-
-            Whether strict parameter validation is enforced for this function tool.
-
-          - `type: "function" (default: "function")`
-
-            The type of the function tool. Always `function`.
-
-            - `"function"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-          - `defer_loading: optional boolean`
-
-            Whether this function is deferred and loaded via tool search.
-
-          - `description: optional string or null`
-
-            A description of the function. Used by the model to determine whether or not to call the function.
-
-          - `output_schema: optional map[unknown] or null`
-
-            A JSON schema object describing the JSON value encoded in string outputs for this function.
-
         - `FileSearch object { type, vector_store_ids, filters, 2 more }`
 
           A tool that searches for relevant content from uploaded files. Learn more about the [file search tool](https://developers.openai.com/api/docs/guides/tools-file-search).
-
-          - `type: "file_search" (default: "file_search")`
-
-            The type of the file search tool. Always `file_search`.
-
-            - `"file_search"`
-
-          - `vector_store_ids: array of string`
-
-            The IDs of the vector stores to search.
-
-          - `filters: optional ComparisonFilter or CompoundFilter or null`
-
-            A filter to apply.
-
-            - `ComparisonFilter object { key, type, value }`
-
-              A filter used to compare a specified attribute key to a given value using a defined comparison operation.
-
-            - `CompoundFilter object { filters, type }`
-
-              Combine multiple filters using `and` or `or`.
-
-          - `max_num_results: optional integer`
-
-            The maximum number of results to return. This number should be between 1 and 50 inclusive.
-
-          - `ranking_options: optional object { hybrid_search, ranker, score_threshold }`
-
-            Ranking options for search.
-
-            - `hybrid_search: optional object { embedding_weight, text_weight }`
-
-              Weights that control how reciprocal rank fusion balances semantic embedding matches versus sparse keyword matches when hybrid search is enabled.
-
-              - `embedding_weight: number`
-
-                The weight of the embedding in the reciprocal ranking fusion.
-
-              - `text_weight: number`
-
-                The weight of the text in the reciprocal ranking fusion.
-
-            - `ranker: optional "auto" or "default-2024-11-15"`
-
-              The ranker to use for the file search.
-
-              - `"auto"`
-
-              - `"default-2024-11-15"`
-
-            - `score_threshold: optional number`
-
-              The score threshold for the file search, a number between 0 and 1. Numbers closer to 1 will attempt to return only the most relevant results, but may return fewer results.
 
         - `Computer object { type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `type: "computer" (default: "computer")`
-
-            The type of the computer tool. Always `computer`.
-
-            - `"computer"`
-
         - `ComputerUsePreview object { display_height, display_width, environment, type }`
 
           A tool that controls a virtual computer. Learn more about the [computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use).
 
-          - `display_height: integer`
-
-            The height of the computer display.
-
-          - `display_width: integer`
-
-            The width of the computer display.
-
-          - `environment: "windows" or "mac" or "linux" or 2 more`
-
-            The type of computer environment to control.
-
-            - `"windows"`
-
-            - `"mac"`
-
-            - `"linux"`
-
-            - `"ubuntu"`
-
-            - `"browser"`
-
-          - `type: "computer_use_preview" (default: "computer_use_preview")`
-
-            The type of the computer use tool. Always `computer_use_preview`.
-
-            - `"computer_use_preview"`
-
-        - `WebSearch object { type, external_web_access, filters, 2 more }`
+        - `WebSearch object { type, external_web_access, filters, 4 more }`
 
           Search the Internet for sources related to the prompt. Learn more about the
           [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
-
-          - `type: "web_search" or "web_search_2025_08_26" (default: "web_search")`
-
-            The type of the web search tool. One of `web_search` or `web_search_2025_08_26`.
-
-            - `"web_search"`
-
-            - `"web_search_2025_08_26"`
-
-          - `external_web_access: optional boolean (default: true)`
-
-            Allow live internet access for web search. Defaults to true when omitted. When false, the web search tool runs in offline/cache-only mode and will not fetch new external content.
-
-          - `filters: optional object { allowed_domains }  or null`
-
-            Filters for the search.
-
-            - `allowed_domains: optional array of string or null (default: [])`
-
-              Allowed domains for the search. If not provided, all domains are allowed.
-              Subdomains of the provided domains are allowed as well.
-
-              Example: `["pubmed.ncbi.nlm.nih.gov"]`
-
-          - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { city, country, region, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the
-            United States. To avoid this fallback, pass `{"type": "approximate"}` without
-            location fields. To localize results, provide the relevant location fields.
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
-            - `type: optional "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
 
         - `Mcp object { server_label, type, allowed_callers, 9 more }`
 
           Give the model access to additional tools via remote Model Context Protocol
           (MCP) servers. [Learn more about MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp).
 
-          - `server_label: string`
-
-            A label for this MCP server, used to identify it in tool calls.
-
-          - `type: "mcp"`
-
-            The type of the MCP tool. Always `mcp`.
-
-            - `"mcp"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `allowed_tools: optional array of string or McpToolFilter { read_only, tool_names }  or null`
-
-            List of allowed tool names or a filter object.
-
-            - `McpAllowedTools = array of string`
-
-              A string array of allowed tool names
-
-            - `McpToolFilter object { read_only, tool_names }`
-
-              A filter object to specify which tools are allowed.
-
-              - `read_only: optional boolean`
-
-                Indicates whether or not a tool modifies data or is read-only. If an
-                MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                it will match this filter.
-
-              - `tool_names: optional array of string`
-
-                List of allowed tool names.
-
-          - `authorization: optional string`
-
-            An OAuth access token that can be used with a remote MCP server, either
-            with a custom MCP server URL or a service connector. Your application
-            must handle the OAuth authorization flow and provide the token here.
-
-          - `connector_id: optional "connector_dropbox" or "connector_gmail" or "connector_googlecalendar" or 5 more`
-
-            Identifier for service connectors, like those available in ChatGPT. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided. Learn more
-            about service connectors [here](https://developers.openai.com/api/docs/guides/tools-connectors-mcp#connectors).
-
-            This field is deprecated for models released after September 1, 2026.
-            Use `server_url` to connect to a remote MCP server, or `tunnel_id` to
-            connect through a Secure MCP Tunnel.
-
-            Currently supported `connector_id` values are:
-
-            - Dropbox: `connector_dropbox`
-            - Gmail: `connector_gmail`
-            - Google Calendar: `connector_googlecalendar`
-            - Google Drive: `connector_googledrive`
-            - Microsoft Teams: `connector_microsoftteams`
-            - Outlook Calendar: `connector_outlookcalendar`
-            - Outlook Email: `connector_outlookemail`
-            - SharePoint: `connector_sharepoint`
-
-            - `"connector_dropbox"`
-
-            - `"connector_gmail"`
-
-            - `"connector_googlecalendar"`
-
-            - `"connector_googledrive"`
-
-            - `"connector_microsoftteams"`
-
-            - `"connector_outlookcalendar"`
-
-            - `"connector_outlookemail"`
-
-            - `"connector_sharepoint"`
-
-          - `defer_loading: optional boolean`
-
-            Whether this MCP tool is deferred and discovered via tool search.
-
-          - `headers: optional map[string] or null`
-
-            Optional HTTP headers to send to the MCP server. Use for authentication
-            or other purposes.
-
-          - `require_approval: optional McpToolApprovalFilter { always, never }  or "always" or "never" or null (default: "always")`
-
-            Specify which of the MCP server's tools require approval.
-
-            - `McpToolApprovalFilter object { always, never }`
-
-              Specify which of the MCP server's tools require approval. Can be
-              `always`, `never`, or a filter object associated with tools
-              that require approval.
-
-              - `always: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-              - `never: optional object { read_only, tool_names }`
-
-                A filter object to specify which tools are allowed.
-
-                - `read_only: optional boolean`
-
-                  Indicates whether or not a tool modifies data or is read-only. If an
-                  MCP server is [annotated with `readOnlyHint`](https://modelcontextprotocol.io/specification/2025-06-18/schema#toolannotations-readonlyhint),
-                  it will match this filter.
-
-                - `tool_names: optional array of string`
-
-                  List of allowed tool names.
-
-            - `McpToolApprovalSetting = "always" or "never"`
-
-              Specify a single approval policy for all tools. One of `always` or
-              `never`. When set to `always`, all tools will require approval. When
-              set to `never`, all tools will not require approval.
-
-              - `"always"`
-
-              - `"never"`
-
-          - `server_description: optional string`
-
-            Optional description of the MCP server, used to provide more context.
-
-          - `server_url: optional string`
-
-            The URL for the MCP server. One of `server_url`, `connector_id`, or
-            `tunnel_id` must be provided.
-
-            `format: uri`
-
-          - `tunnel_id: optional string`
-
-            The Secure MCP Tunnel ID to use instead of a direct server URL. One of
-            `server_url`, `connector_id`, or `tunnel_id` must be provided.
-
-            `pattern: ^tunnel_[a-z0-9]{32}$`
-
         - `CodeInterpreter object { container, type, allowed_callers }`
 
           A tool that runs Python code to help generate a response to a prompt.
 
-          - `container: string or CodeInterpreterToolAuto { type, file_ids, memory_limit, network_policy }`
-
-            The code interpreter container. Can be a container ID or an object that
-            specifies uploaded file IDs to make available to your code, along with an
-            optional `memory_limit` setting.
-
-            - `string`
-
-              The container ID.
-
-            - `CodeInterpreterToolAuto object { type, file_ids, memory_limit, network_policy }`
-
-              Configuration for a code interpreter container. Optionally specify the IDs of the files to run the code on.
-
-              - `type: "auto" (default: "auto")`
-
-                Always `auto`.
-
-                - `"auto"`
-
-              - `file_ids: optional array of string`
-
-                An optional list of uploaded files to make available to your code.
-
-                `maxItems: 50`
-
-              - `memory_limit: optional "1g" or "4g" or "16g" or "64g" or null`
-
-                The memory limit for the code interpreter container.
-
-                - `"1g"`
-
-                - `"4g"`
-
-                - `"16g"`
-
-                - `"64g"`
-
-              - `network_policy: optional ContainerNetworkPolicyDisabled or ContainerNetworkPolicyAllowlist`
-
-                Network access policy for the container.
-
-                - `ContainerNetworkPolicyDisabled object { type }`
-
-                - `ContainerNetworkPolicyAllowlist object { allowed_domains, type, domain_secrets }`
-
-          - `type: "code_interpreter"`
-
-            The type of the code interpreter tool. Always `code_interpreter`.
-
-            - `"code_interpreter"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
         - `ProgrammaticToolCalling object { type }`
-
-          - `type: "programmatic_tool_calling" (default: "programmatic_tool_calling")`
-
-            The type of the tool. Always `programmatic_tool_calling`.
-
-            - `"programmatic_tool_calling"`
 
         - `ImageGeneration object { type, action, background, 13 more }`
 
           A tool that generates images using the GPT image models.
 
-          - `type: "image_generation"`
-
-            The type of the image generation tool. Always `image_generation`.
-
-            - `"image_generation"`
-
-          - `action: optional "generate" or "edit" or "auto"`
-
-            Whether to generate a new image or edit an existing image. Default: `auto`.
-
-            - `"generate"`
-
-            - `"edit"`
-
-            - `"auto"`
-
-          - `background: optional "transparent" or "opaque" or "auto" (default: "auto")`
-
-            Set the background of the generated image. One of `transparent`, `opaque`,
-            or `auto`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`, including
-            their `2026-09-08` snapshots, support `opaque` and `transparent`
-            backgrounds. Transparent backgrounds are available for supported GPT Image
-            models. For `gpt-image-2` and `gpt-image-2-2026-04-21`, this support is in
-            preview. When using `transparent`, set the output format to `png` or `webp`.
-            Default: `auto`.
-
-            - `"transparent"`
-
-            - `"opaque"`
-
-            - `"auto"`
-
-          - `complexity: optional "low" or "medium" or "high"`
-
-            Computation spent planning the image, independently of rendering quality.
-            Overrides the outer response's `reasoning.effort` for image generation.
-            When omitted, inherits a supported outer reasoning effort or uses the
-            image model's configured default.
-            For SVG output, controls the reference image, not the SVG author's
-            reasoning.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `frame_count: optional integer (default: 9)`
-
-            Number of GIF frames. Requires `output_format` to be `gif`. Default: 9.
-
-            `minimum: 2`, `maximum: 16`
-
-          - `frame_duration_ms: optional integer (default: 200)`
-
-            Duration of each GIF frame in milliseconds, rounded to 10 ms.
-            Requires `output_format` to be `gif`. Default: 200.
-
-            `minimum: 20`, `maximum: 2000`
-
-          - `input_fidelity: optional "high" or "low" or null`
-
-            Control how much effort the model will exert to match the style and features, especially facial features, of input images. Supports `high` and `low` on `gpt-image-1.5`; `gpt-image-1-mini` supports only `low`. For `gpt-image-2`, omit this parameter. Defaults to `low` on supported models.
-
-            - `"high"`
-
-            - `"low"`
-
-          - `input_image_mask: optional object { file_id, image_url }`
-
-            Optional mask for inpainting. Contains `image_url`
-            (string, optional) and `file_id` (string, optional).
-
-            - `file_id: optional string`
-
-              File ID for the mask image.
-
-            - `image_url: optional string`
-
-              Base64-encoded mask image.
-
-          - `model: optional string or "gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-            The image generation model to use. One of `gpt-image-1-mini`,
-            `gpt-image-1.5`, `gpt-image-2`,
-            `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-            `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-            `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-            `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-            `gpt-image-2.6-sunburst`.
-
-            `gpt-image-1` was shut down on October 23, 2026. Use
-            `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-            - `string`
-
-            - `"gpt-image-1" or "gpt-image-1-mini" or "gpt-image-2" or 9 more`
-
-              The image generation model to use. One of `gpt-image-1-mini`,
-              `gpt-image-1.5`, `gpt-image-2`,
-              `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`,
-              `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`,
-              `gpt-image-2.5-flare-2026-09-08`, `gpt-image-2.6-sunburst`,
-              `gpt-image-2.6-flare`, or `chatgpt-image-latest`. Default:
-              `gpt-image-2.6-sunburst`.
-
-              `gpt-image-1` was shut down on October 23, 2026. Use
-              `gpt-image-2.5-sunburst` or `gpt-image-2.5-flare` instead.
-
-              - `"gpt-image-1"`
-
-              - `"gpt-image-1-mini"`
-
-              - `"gpt-image-2"`
-
-              - `"gpt-image-2-2026-04-21"`
-
-              - `"gpt-image-2.5-sunburst"`
-
-              - `"gpt-image-2.5-sunburst-2026-09-08"`
-
-              - `"gpt-image-2.5-flare"`
-
-              - `"gpt-image-2.5-flare-2026-09-08"`
-
-              - `"gpt-image-2.6-sunburst"`
-
-              - `"gpt-image-2.6-flare"`
-
-              - `"gpt-image-1.5"`
-
-              - `"chatgpt-image-latest"`
-
-          - `moderation: optional "auto" or "low" (default: "auto")`
-
-            Moderation level for the generated image. Default: `auto`.
-
-            - `"auto"`
-
-            - `"low"`
-
-          - `output_compression: optional integer (default: 100)`
-
-            Compression level for the output image. Default: 100.
-
-            `minimum: 0`, `maximum: 100`
-
-          - `output_format: optional "png" or "webp" or "jpeg" or 2 more (default: "png")`
-
-            The output format of the generated image. One of `png`, `webp`, `jpeg`,
-            `gif`, or `svg`. Default: `png`. GIF and SVG output require a model
-            that supports the selected format. GIF output does not support
-            partial image streaming (`partial_images` greater than `0`),
-            `input_image_mask`, or custom `output_compression`.
-            Responses lifecycle events can still be streamed for GIF output.
-
-            - `"png"`
-
-            - `"webp"`
-
-            - `"jpeg"`
-
-            - `"gif"`
-
-            - `"svg"`
-
-          - `partial_images: optional integer (default: 0)`
-
-            Number of partial images to generate in streaming mode, from 0 (default value) to 3.
-
-            `minimum: 0`, `maximum: 3`
-
-          - `quality: optional "low" or "medium" or "high" or 3 more (default: "auto")`
-
-            The quality of the generated image. The GPT image models support `low`,
-            `medium`, and `high`. `gpt-image-2.5-sunburst` and `gpt-image-2.5-flare`,
-            including their `2026-09-08` snapshots, also support `xhigh` and `max`.
-            Default: `auto`.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-            - `"xhigh"`
-
-            - `"max"`
-
-            - `"auto"`
-
-          - `size: optional string or "1024x1024" or "1024x1536" or "1536x1024" or "auto" (default: "auto")`
-
-            The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-            - `string`
-
-            - `"1024x1024" or "1024x1536" or "1536x1024" or "auto"`
-
-              The size of the generated images. For `gpt-image-2`, `gpt-image-2-2026-04-21`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-sunburst-2026-09-08`, `gpt-image-2.5-flare`, and `gpt-image-2.5-flare-2026-09-08`, arbitrary resolutions are supported as `WIDTHxHEIGHT` strings, for example `1536x864`. Width and height must both be divisible by 16 and the requested aspect ratio must be between 1:3 and 3:1. Resolutions above `2560x1440` are experimental, and the maximum supported resolution is `3840x2160`. The requested size must also satisfy the model's current pixel and edge limits. The standard sizes `1024x1024`, `1536x1024`, and `1024x1536` are supported by the GPT image models; `auto` is supported for models that allow automatic sizing.
-
-              - `"1024x1024"`
-
-              - `"1024x1536"`
-
-              - `"1536x1024"`
-
-              - `"auto"`
-
-          - `svg: optional object { model, reasoning }`
-
-            SVG author model settings. Requires `output_format` to be `svg`.
-            When SVG model selection is enabled, omitting this object uses the
-            outer response model. Otherwise, the default SVG author is used and
-            explicit model overrides are unavailable.
-
-            - `model: optional string`
-
-              `minLength: 1`
-
-            - `reasoning: optional object { effort }  or null`
-
-              Reasoning effort for SVG authoring. When omitted, uses the author model's default in both Images and Responses.
-
-              - `effort: optional "none" or "minimal" or "low" or 4 more`
-
-                Controls how much effort the model should spend on reasoning for this request.
-
-                - `"none"`
-
-                - `"minimal"`
-
-                - `"low"`
-
-                - `"medium"`
-
-                - `"high"`
-
-                - `"xhigh"`
-
-                - `"max"`
-
         - `Shell object { type, allowed_callers, environment }`
 
           A tool that allows the model to execute shell commands.
-
-          - `type: "shell" (default: "shell")`
-
-            The type of the shell tool. Always `shell`.
-
-            - `"shell"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `environment: optional ContainerAuto or LocalEnvironment or ContainerReference or null`
-
-            - `ContainerAuto object { type, file_ids, memory_limit, 2 more }`
-
-            - `LocalEnvironment object { type, skills }`
-
-            - `ContainerReference object { container_id, type }`
 
         - `Custom object { name, type, allowed_callers, 4 more }`
 
           A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
 
-          - `name: string`
-
-            The name of the custom tool, used to identify it in tool calls.
-
-          - `type: "custom" (default: "custom")`
-
-            The type of the custom tool. Always `custom`.
-
-            - `"custom"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
-
-          - `async: optional boolean`
-
-            Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-          - `defer_loading: optional boolean`
-
-            Whether this tool should be deferred and discovered via tool search.
-
-          - `description: optional string`
-
-            Optional description of the custom tool, used to provide more context.
-
-          - `format: optional CustomToolInputFormat`
-
-            The input format for the custom tool. Default is unconstrained text.
-
         - `Namespace object { description, name, tools, type }`
 
           Groups function/custom tools under a shared namespace.
-
-          - `description: string`
-
-            A description of the namespace shown to the model.
-
-          - `name: string`
-
-            The namespace name used in tool calls (for example, `crm`).
-
-            `minLength: 1`
-
-          - `tools: array of Function { name, type, allowed_callers, 6 more }  or Custom { name, type, allowed_callers, 4 more }`
-
-            The function/custom tools available inside this namespace.
-
-            `minItems: 1`
-
-            - `Function object { name, type, allowed_callers, 6 more }`
-
-              - `name: string`
-
-                `pattern: ^[a-zA-Z0-9_-]+$`, `minLength: 1`, `maxLength: 128`
-
-              - `type: "function" (default: "function")`
-
-                - `"function"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this function should be deferred and discovered via tool search.
-
-              - `description: optional string or null`
-
-              - `output_schema: optional map[unknown] or null`
-
-                A JSON Schema describing the JSON value encoded in string outputs for this function tool. This does not describe content-array outputs.
-
-              - `parameters: optional unknown or null`
-
-              - `strict: optional boolean or null`
-
-                Whether to enforce strict parameter validation. If omitted, Responses attempts to use strict validation when the schema is compatible, and falls back to non-strict validation otherwise.
-
-            - `Custom object { name, type, allowed_callers, 4 more }`
-
-              A custom tool that processes input using a specified format. Learn more about   [custom tools](https://developers.openai.com/api/docs/guides/function-calling#custom-tools)
-
-              - `name: string`
-
-                The name of the custom tool, used to identify it in tool calls.
-
-              - `type: "custom" (default: "custom")`
-
-                The type of the custom tool. Always `custom`.
-
-                - `"custom"`
-
-              - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-                The tool invocation context(s).
-
-                `minItems: 1`
-
-                - `"direct"`
-
-                - `"programmatic"`
-
-              - `async: optional boolean`
-
-                Whether the tool response can be returned asynchronously versus immediately returned on next response creation.
-
-              - `defer_loading: optional boolean`
-
-                Whether this tool should be deferred and discovered via tool search.
-
-              - `description: optional string`
-
-                Optional description of the custom tool, used to provide more context.
-
-              - `format: optional CustomToolInputFormat`
-
-                The input format for the custom tool. Default is unconstrained text.
-
-          - `type: "namespace" (default: "namespace")`
-
-            The type of the tool. Always `namespace`.
-
-            - `"namespace"`
 
         - `ToolSearch object { type, description, execution, parameters }`
 
           Hosted or BYOT tool search configuration for deferred tools.
 
-          - `type: "tool_search" (default: "tool_search")`
-
-            The type of the tool. Always `tool_search`.
-
-            - `"tool_search"`
-
-          - `description: optional string or null`
-
-            Description shown to the model for a client-executed tool search tool.
-
-          - `execution: optional "server" or "client"`
-
-            Whether tool search is executed by the server or by the client.
-
-            - `"server"`
-
-            - `"client"`
-
-          - `parameters: optional unknown or null`
-
-            Parameter schema for a client-executed tool search tool.
-
         - `WebSearchPreview object { type, search_content_types, search_context_size, user_location }`
 
           This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
 
-          - `type: "web_search_preview" or "web_search_preview_2025_03_11" (default: "web_search_preview")`
-
-            The type of the web search tool. One of `web_search_preview` or `web_search_preview_2025_03_11`.
-
-            - `"web_search_preview"`
-
-            - `"web_search_preview_2025_03_11"`
-
-          - `search_content_types: optional array of "text" or "image"`
-
-            - `"text"`
-
-            - `"image"`
-
-          - `search_context_size: optional "low" or "medium" or "high"`
-
-            High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
-
-            - `"low"`
-
-            - `"medium"`
-
-            - `"high"`
-
-          - `user_location: optional object { type, city, country, 2 more }  or null`
-
-            The approximate location of the user. If omitted or null, defaults to the United States. To avoid this fallback, pass `{"type": "approximate"}` without location fields. To localize results, provide the relevant location fields.
-
-            - `type: "approximate" (default: "approximate")`
-
-              The type of location approximation. Always `approximate`.
-
-              - `"approximate"`
-
-            - `city: optional string or null`
-
-              Free text input for the city of the user, e.g. `San Francisco`.
-
-            - `country: optional string or null`
-
-              The two-letter [ISO country code](https://en.wikipedia.org/wiki/ISO_3166-1) of the user, e.g. `US`.
-
-            - `region: optional string or null`
-
-              Free text input for the region of the user, e.g. `California`.
-
-            - `timezone: optional string or null`
-
-              The [IANA timezone](https://timeapi.io/documentation/iana-timezones) of the user, e.g. `America/Los_Angeles`.
-
         - `ApplyPatch object { type, allowed_callers }`
 
           Allows the assistant to create, delete, or update files using unified diffs.
-
-          - `type: "apply_patch" (default: "apply_patch")`
-
-            The type of the tool. Always `apply_patch`.
-
-            - `"apply_patch"`
-
-          - `allowed_callers: optional array of "direct" or "programmatic" or null`
-
-            The tool invocation context(s).
-
-            `minItems: 1`
-
-            - `"direct"`
-
-            - `"programmatic"`
 
       - `type: "additional_tools" (default: "additional_tools")`
 
@@ -80483,6 +75416,182 @@ Schema name: `ResponseQueuedEvent`
 
         The identifier of the actor that created the item.
 
+    - `VideoMetadataCall object { id, call_id, execution, 3 more }`
+
+      A request to return the source video's metadata.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_metadata_call" (default: "video_metadata_call")`
+
+        - `"video_metadata_call"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `video_id: optional string`
+
+    - `VideoMetadataCallOutput object { id, call_id, execution, 2 more }`
+
+      Metadata returned in response to a video call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `output: ResponseVideoMetadata or string`
+
+        Properties of the source video.
+
+        - `ResponseVideoMetadata object { duration_seconds, has_audio, height, 2 more }`
+
+          Properties of the source video.
+
+          - `duration_seconds: number`
+
+          - `has_audio: boolean`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `source_fps: optional number`
+
+        - `string`
+
+      - `type: "video_metadata_call_output" (default: "video_metadata_call_output")`
+
+        - `"video_metadata_call_output"`
+
+    - `VideoReadCall object { id, call_id, status, 9 more }`
+
+      A request to read an interval of video.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call" (default: "video_read_call")`
+
+        - `"video_read_call"`
+
+      - `compression: optional number`
+
+      - `end_seconds: optional number`
+
+      - `execution: optional "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `file_id: optional string`
+
+        The uploaded video file ID for a server read.
+
+      - `frames: optional object { fps, crop, size }`
+
+        Frame sampling, resizing, and crop options for a video read.
+
+        - `fps: number`
+
+        - `crop: optional object { height, width, x, y }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+          - `x: integer`
+
+          - `y: integer`
+
+        - `size: optional object { height, width }`
+
+          - `height: integer`
+
+          - `width: integer`
+
+      - `modalities: optional array of "frames" or "audio"`
+
+        - `"frames"`
+
+        - `"audio"`
+
+      - `start_seconds: optional number`
+
+      - `video_id: optional string`
+
+    - `VideoReadCallOutput object { id, call_id, execution, 3 more }`
+
+      Frames, audio, or a diagnostic returned in response to a video read call.
+
+      - `id: string`
+
+      - `call_id: string`
+
+      - `execution: "client" or "server"`
+
+        - `"client"`
+
+        - `"server"`
+
+      - `status: "in_progress" or "completed" or "incomplete"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"incomplete"`
+
+      - `type: "video_read_call_output" (default: "video_read_call_output")`
+
+        - `"video_read_call_output"`
+
+      - `output: optional ResponseVideoMedia or string`
+
+        Timestamped frames and audio for a requested video interval.
+
+        - `ResponseVideoMedia object { audio, frames }`
+
+          Timestamped frames and audio for a requested video interval.
+
+          - `audio: optional object { start_seconds, audio_url }`
+
+            - `start_seconds: number`
+
+            - `audio_url: optional string`
+
+          - `frames: optional array of object { timestamp_seconds, image_url }`
+
+            - `timestamp_seconds: number`
+
+            - `image_url: optional string`
+
+        - `string`
+
   - `parallel_tool_calls: boolean (default: true)`
 
     Whether to allow the model to run tool calls in parallel.
@@ -80664,7 +75773,7 @@ Schema name: `ResponseQueuedEvent`
 
         - `"shell"`
 
-  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 12 more`
+  - `tools: array of Function { name, parameters, strict, 6 more }  or FileSearch { type, vector_store_ids, filters, 2 more }  or Computer { type }  or 14 more`
 
     An array of tools the model may call while generating a response. You
     can specify which tool to use by setting the `tool_choice` parameter.
@@ -80828,7 +75937,7 @@ Schema name: `ResponseQueuedEvent`
 
         - `"computer_use_preview"`
 
-    - `WebSearch object { type, external_web_access, filters, 2 more }`
+    - `WebSearch object { type, external_web_access, filters, 4 more }`
 
       Search the Internet for sources related to the prompt. Learn more about the
       [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
@@ -80855,6 +75964,30 @@ Schema name: `ResponseQueuedEvent`
           Subdomains of the provided domains are allowed as well.
 
           Example: `["pubmed.ncbi.nlm.nih.gov"]`
+
+      - `image_settings: optional object { caption, max_results }`
+
+        Image settings applied to web search.
+
+        - `caption: optional boolean or null`
+
+          Whether to include captions for image results.
+
+        - `max_results: optional integer or null`
+
+          The maximum number of image results to return.
+
+          `minimum: 1`
+
+      - `search_content_types: optional array of "text" or "image"`
+
+        The content types to include in web search results.
+
+        `minItems: 1`
+
+        - `"text"`
+
+        - `"image"`
 
       - `search_context_size: optional "low" or "medium" or "high" (default: "medium")`
 
@@ -81124,6 +76257,14 @@ Schema name: `ResponseQueuedEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `Clock object { type }`
+
+      - `type: "clock" (default: "clock")`
+
+        The tool type. Always `clock`.
+
+        - `"clock"`
 
     - `ProgrammaticToolCalling object { type }`
 
@@ -81593,6 +76734,8 @@ Schema name: `ResponseQueuedEvent`
 
       - `search_content_types: optional array of "text" or "image"`
 
+        Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
+
         - `"text"`
 
         - `"image"`
@@ -81652,6 +76795,27 @@ Schema name: `ResponseQueuedEvent`
         - `"direct"`
 
         - `"programmatic"`
+
+    - `VideoRead object { execution, type }`
+
+      Reads metadata, frames, and audio from video references in user messages. Supply this tool once. Set `execution` on the tool and each new reference to the same value. With `server`, supply a Files API `file_id` on the reference. The service performs reads and includes calls and their outputs in the response. With `client`, supply a local `video_id` and fulfill the returned calls.
+      Hosted reads require unrestricted processing and cannot be combined with tools that require a client handoff. In the beta Responses API, hosted reads also cannot be combined with `multi_agent.enabled: true`. Both modes support response creation and compaction. Neither mode supports Conversations, signed assistant history, or input token counting. Background requests require `store: false` and inline history without `previous_response_id`.
+      For client reads with `store: true`, send the matching tool outputs with `previous_response_id` set to the response that requested them. With stateless HTTP, replay prior input and response items in order before appending the tool outputs. For hosted replay, include the original video reference and completed calls with their matching results in order. On a WebSocket connection, use `previous_response_id` on that same connection to continue an unstored response.
+      The combined inline image and audio data in `input`, including data URL prefixes and encoded bytes, must be less than 512 MiB per request.
+
+      - `execution: "client" or "server"`
+
+        Where to read the video source.
+
+        - `"client"`
+
+        - `"server"`
+
+      - `type: "video_read" (default: "video_read")`
+
+        The tool type. Always `video_read`.
+
+        - `"video_read"`
 
   - `top_p: number or null (default: 1)`
 
@@ -81999,82 +77163,71 @@ Schema name: `ResponseQueuedEvent`
 
     - `"24h"`
 
-  - `reasoning: optional Reasoning or null`
+  - `reasoning: optional object { context, effort, experimental, 3 more }  or null`
 
-    Configuration options for
-    [reasoning models](https://developers.openai.com/api/docs/guides/reasoning).
+    The reasoning settings used for this response.
 
-    - `context: optional "auto" or "current_turn" or "all_turns" or null`
-
-      Controls which reasoning items are rendered back to the model on later turns.
-      If omitted or set to `auto`, the model determines the context mode. The
-      `gpt-5.6` model family defaults to `all_turns`; earlier models default to
-      `current_turn`.
-
-      When returned on a response, this is the effective reasoning context mode
-      used for the response.
-
-      - `"auto"`
+    - `context: optional "current_turn" or "all_turns" or null`
 
       - `"current_turn"`
 
       - `"all_turns"`
 
-    - `effort: optional ReasoningEffort or null (default: "medium")`
+    - `effort: optional "none" or "minimal" or "low" or 4 more or null`
 
-      Constrains effort on reasoning for reasoning models. Currently supported
-      values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, and `max`.
-      Reducing reasoning effort can result in faster responses and fewer tokens
-      used on reasoning in a response. Not all reasoning models support every
-      value. See the
-      [reasoning guide](https://developers.openai.com/api/docs/guides/reasoning)
-      for model-specific support.
+      The reasoning effort that was requested for the model, if specified.
 
-    - `generate_summary: optional "auto" or "concise" or "detailed" or null`
+      - `"none"`
 
-      **Deprecated:** use `summary` instead.
+      - `"minimal"`
 
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
+      - `"low"`
 
-      - `"auto"`
+      - `"medium"`
+
+      - `"high"`
+
+      - `"xhigh"`
+
+      - `"max"`
+
+    - `experimental: optional object { persistent }`
+
+      Experimental reasoning capabilities used for this response.
+
+      - `persistent: object { deadline }`
+
+        The active deadline setting is `"24h"`. The latest `reasoning_deadline` item in the conversation gives the exact UTC cutoff.
+
+        - `deadline: "24h"`
+
+          - `"24h"`
+
+    - `generate_summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
 
+      - `"auto"`
+
     - `mode: optional string or "standard" or "pro"`
-
-      Controls the reasoning execution mode for the request.
-
-      When returned on a response, this is the effective execution mode.
 
       - `string`
 
       - `"standard" or "pro"`
 
-        Controls the reasoning execution mode for the request.
-
-        When returned on a response, this is the effective execution mode.
-
         - `"standard"`
 
         - `"pro"`
 
-    - `summary: optional "auto" or "concise" or "detailed" or null`
-
-      A summary of the reasoning performed by the model. This can be
-      useful for debugging and understanding the model's reasoning process.
-      One of `auto`, `concise`, or `detailed`.
-
-      `concise` is supported for `computer-use-preview` models and all reasoning models after `gpt-5`.
-
-      - `"auto"`
+    - `summary: optional "concise" or "detailed" or "auto" or null`
 
       - `"concise"`
 
       - `"detailed"`
+
+      - `"auto"`
 
   - `safety_identifier: optional string or null`
 
@@ -82366,7 +77519,7 @@ Schema name: `ResponseQueuedEvent`
     "error": null,
     "incomplete_details": null,
     "instructions": null,
-    "model": "gpt-6.2-astra",
+    "model": "gpt-6.3-astra",
     "output": [],
     "parallel_tool_calls": true,
     "temperature": 1,
