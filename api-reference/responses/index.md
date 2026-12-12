@@ -7322,7 +7322,7 @@ the `background` parameter set to `true` can be cancelled.
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -7337,6 +7337,24 @@ the `background` parameter set to `true` can be cancelled.
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -14599,7 +14617,7 @@ Content type: `application/json`
 
               - `"12h"`
 
-        - `ResponseClientVideoReference object { execution, type, video_id }`
+        - `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
           A video the client reads locally.
 
@@ -14617,7 +14635,25 @@ Content type: `application/json`
 
             `minLength: 1`, `maxLength: 64`
 
-        - `ResponseHostedVideoReference object { execution, file_id, type }`
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through this reference, before any reads.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
+
+        - `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
           An uploaded video the server reads through the Files API.
 
@@ -14634,6 +14670,24 @@ Content type: `application/json`
           - `type: "input_video_reference" (default: "input_video_reference")`
 
             - `"input_video_reference"`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through this reference, before any reads.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
       - `role: "user"`
 
@@ -17579,7 +17633,7 @@ Content type: `application/json`
 
         Return a diagnostic string if the requested media could not be read.
 
-        - `ResponseVideoMediaInput object { audio, frames }`
+        - `ResponseVideoMediaInput object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -17614,6 +17668,24 @@ Content type: `application/json`
               The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
 
               `minimum: 0`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through all frames and audio in this read.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -27777,7 +27849,7 @@ Content type: `application/json`
 
               - `"12h"`
 
-        - `ResponseClientVideoReference object { execution, type, video_id }`
+        - `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
           A video the client reads locally.
 
@@ -27795,7 +27867,25 @@ Content type: `application/json`
 
             `minLength: 1`, `maxLength: 64`
 
-        - `ResponseHostedVideoReference object { execution, file_id, type }`
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through this reference, before any reads.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
+
+        - `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
           An uploaded video the server reads through the Files API.
 
@@ -27812,6 +27902,24 @@ Content type: `application/json`
           - `type: "input_video_reference" (default: "input_video_reference")`
 
             - `"input_video_reference"`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through this reference, before any reads.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
       - `role: "user"`
 
@@ -30757,7 +30865,7 @@ Content type: `application/json`
 
         Return a diagnostic string if the requested media could not be read.
 
-        - `ResponseVideoMediaInput object { audio, frames }`
+        - `ResponseVideoMediaInput object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -30792,6 +30900,24 @@ Content type: `application/json`
               The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
 
               `minimum: 0`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through all frames and audio in this read.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -40025,7 +40151,7 @@ Content type: `application/json`
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -40040,6 +40166,24 @@ Content type: `application/json`
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -50280,7 +50424,7 @@ Retrieves a model response with the given ID.
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -50295,6 +50439,24 @@ Retrieves a model response with the given ID.
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -65530,7 +65692,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -65545,6 +65707,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -67519,7 +67699,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
 ### Response Client Video Reference
 
-- `ResponseClientVideoReference object { execution, type, video_id }`
+- `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
   A video the client reads locally.
 
@@ -67536,6 +67716,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
     The client video ID, 1 to 64 UTF-8 bytes.
 
     `minLength: 1`, `maxLength: 64`
+
+  - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+    Marks the end of the prompt prefix through this reference, before any reads.
+
+    - `mode: "explicit" (default: "explicit")`
+
+      The breakpoint mode. Always `explicit`.
+
+      - `"explicit"`
+
+    - `ttl: optional "30m" or "12h"`
+
+      The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+      - `"30m"`
+
+      - `"12h"`
 
 ### Response Code Interpreter Call Code Delta Event
 
@@ -75003,7 +75201,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           Timestamped frames and audio for a requested video interval.
 
-          - `ResponseVideoMedia object { audio, frames }`
+          - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
             Timestamped frames and audio for a requested video interval.
 
@@ -75018,6 +75216,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
               - `timestamp_seconds: number`
 
               - `image_url: optional string`
+
+            - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+              Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
 
           - `string`
 
@@ -77157,7 +77373,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
         - `"12h"`
 
-  - `ResponseReturnedVideoReference object { execution, type, file_id, video_id }`
+  - `ResponseReturnedVideoReference object { execution, type, file_id, 2 more }`
 
     A stored video reference with its resolved execution mode and source ID.
 
@@ -77174,6 +77390,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
     - `file_id: optional string`
 
       The uploaded file ID returned for server execution.
+
+    - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+      Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+      - `mode: "explicit" (default: "explicit")`
+
+        The breakpoint mode. Always `explicit`.
+
+        - `"explicit"`
+
+      - `ttl: optional "30m" or "12h"`
+
+        The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+        - `"30m"`
+
+        - `"12h"`
 
     - `video_id: optional string`
 
@@ -86632,7 +86866,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           Timestamped frames and audio for a requested video interval.
 
-          - `ResponseVideoMedia object { audio, frames }`
+          - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
             Timestamped frames and audio for a requested video interval.
 
@@ -86647,6 +86881,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
               - `timestamp_seconds: number`
 
               - `image_url: optional string`
+
+            - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+              Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
 
           - `string`
 
@@ -96069,7 +96321,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           Timestamped frames and audio for a requested video interval.
 
-          - `ResponseVideoMedia object { audio, frames }`
+          - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
             Timestamped frames and audio for a requested video interval.
 
@@ -96084,6 +96336,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
               - `timestamp_seconds: number`
 
               - `image_url: optional string`
+
+            - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+              Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
 
           - `string`
 
@@ -98279,7 +98549,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
 ### Response Hosted Video Reference
 
-- `ResponseHostedVideoReference object { execution, file_id, type }`
+- `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
   An uploaded video the server reads through the Files API.
 
@@ -98296,6 +98566,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
   - `type: "input_video_reference" (default: "input_video_reference")`
 
     - `"input_video_reference"`
+
+  - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+    Marks the end of the prompt prefix through this reference, before any reads.
+
+    - `mode: "explicit" (default: "explicit")`
+
+      The breakpoint mode. Always `explicit`.
+
+      - `"explicit"`
+
+    - `ttl: optional "30m" or "12h"`
+
+      The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+      - `"30m"`
+
+      - `"12h"`
 
 ### Response Image Gen Call Completed Event
 
@@ -105731,7 +106019,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           Timestamped frames and audio for a requested video interval.
 
-          - `ResponseVideoMedia object { audio, frames }`
+          - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
             Timestamped frames and audio for a requested video interval.
 
@@ -105746,6 +106034,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
               - `timestamp_seconds: number`
 
               - `image_url: optional string`
+
+            - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+              Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
 
           - `string`
 
@@ -115005,7 +115311,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           Timestamped frames and audio for a requested video interval.
 
-          - `ResponseVideoMedia object { audio, frames }`
+          - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
             Timestamped frames and audio for a requested video interval.
 
@@ -115020,6 +115326,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
               - `timestamp_seconds: number`
 
               - `image_url: optional string`
+
+            - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+              Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
 
           - `string`
 
@@ -122841,7 +123165,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           - `"12h"`
 
-    - `ResponseReturnedVideoReference object { execution, type, file_id, video_id }`
+    - `ResponseReturnedVideoReference object { execution, type, file_id, 2 more }`
 
       A stored video reference with its resolved execution mode and source ID.
 
@@ -122858,6 +123182,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
       - `file_id: optional string`
 
         The uploaded file ID returned for server execution.
+
+      - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+        Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+        - `mode: "explicit" (default: "explicit")`
+
+          The breakpoint mode. Always `explicit`.
+
+          - `"explicit"`
+
+        - `ttl: optional "30m" or "12h"`
+
+          The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+          - `"30m"`
+
+          - `"12h"`
 
       - `video_id: optional string`
 
@@ -122966,7 +123308,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
   A video source. Match its execution to the video_read tool when introducing it.
 
-  - `ResponseClientVideoReference object { execution, type, video_id }`
+  - `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
     A video the client reads locally.
 
@@ -122984,7 +123326,25 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
       `minLength: 1`, `maxLength: 64`
 
-  - `ResponseHostedVideoReference object { execution, file_id, type }`
+    - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+      Marks the end of the prompt prefix through this reference, before any reads.
+
+      - `mode: "explicit" (default: "explicit")`
+
+        The breakpoint mode. Always `explicit`.
+
+        - `"explicit"`
+
+      - `ttl: optional "30m" or "12h"`
+
+        The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+        - `"30m"`
+
+        - `"12h"`
+
+  - `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
     An uploaded video the server reads through the Files API.
 
@@ -123001,6 +123361,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
     - `type: "input_video_reference" (default: "input_video_reference")`
 
       - `"input_video_reference"`
+
+    - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+      Marks the end of the prompt prefix through this reference, before any reads.
+
+      - `mode: "explicit" (default: "explicit")`
+
+        The breakpoint mode. Always `explicit`.
+
+        - `"explicit"`
+
+      - `ttl: optional "30m" or "12h"`
+
+        The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+        - `"30m"`
+
+        - `"12h"`
 
 ### Response Local Environment
 
@@ -123476,7 +123854,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
             - `"12h"`
 
-      - `ResponseClientVideoReference object { execution, type, video_id }`
+      - `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
         A video the client reads locally.
 
@@ -123494,7 +123872,25 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           `minLength: 1`, `maxLength: 64`
 
-      - `ResponseHostedVideoReference object { execution, file_id, type }`
+        - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+          Marks the end of the prompt prefix through this reference, before any reads.
+
+          - `mode: "explicit" (default: "explicit")`
+
+            The breakpoint mode. Always `explicit`.
+
+            - `"explicit"`
+
+          - `ttl: optional "30m" or "12h"`
+
+            The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+            - `"30m"`
+
+            - `"12h"`
+
+      - `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
         An uploaded video the server reads through the Files API.
 
@@ -123511,6 +123907,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
         - `type: "input_video_reference" (default: "input_video_reference")`
 
           - `"input_video_reference"`
+
+        - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+          Marks the end of the prompt prefix through this reference, before any reads.
+
+          - `mode: "explicit" (default: "explicit")`
+
+            The breakpoint mode. Always `explicit`.
+
+            - `"explicit"`
+
+          - `ttl: optional "30m" or "12h"`
+
+            The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+            - `"30m"`
+
+            - `"12h"`
 
     - `role: "user"`
 
@@ -128473,7 +128887,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
       Return a diagnostic string if the requested media could not be read.
 
-      - `ResponseVideoMediaInput object { audio, frames }`
+      - `ResponseVideoMediaInput object { audio, frames, prompt_cache_breakpoint }`
 
         Timestamped frames and audio for a requested video interval.
 
@@ -128508,6 +128922,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
             The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
 
             `minimum: 0`
+
+        - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+          Marks the end of the prompt prefix through all frames and audio in this read.
+
+          - `mode: "explicit" (default: "explicit")`
+
+            The breakpoint mode. Always `explicit`.
+
+            - `"explicit"`
+
+          - `ttl: optional "30m" or "12h"`
+
+            The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+            - `"30m"`
+
+            - `"12h"`
 
       - `string`
 
@@ -128791,7 +129223,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           - `"12h"`
 
-    - `ResponseClientVideoReference object { execution, type, video_id }`
+    - `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
       A video the client reads locally.
 
@@ -128809,7 +129241,25 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
         `minLength: 1`, `maxLength: 64`
 
-    - `ResponseHostedVideoReference object { execution, file_id, type }`
+      - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+        Marks the end of the prompt prefix through this reference, before any reads.
+
+        - `mode: "explicit" (default: "explicit")`
+
+          The breakpoint mode. Always `explicit`.
+
+          - `"explicit"`
+
+        - `ttl: optional "30m" or "12h"`
+
+          The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+          - `"30m"`
+
+          - `"12h"`
+
+    - `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
       An uploaded video the server reads through the Files API.
 
@@ -128826,6 +129276,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
       - `type: "input_video_reference" (default: "input_video_reference")`
 
         - `"input_video_reference"`
+
+      - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+        Marks the end of the prompt prefix through this reference, before any reads.
+
+        - `mode: "explicit" (default: "explicit")`
+
+          The breakpoint mode. Always `explicit`.
+
+          - `"explicit"`
+
+        - `ttl: optional "30m" or "12h"`
+
+          The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+          - `"30m"`
+
+          - `"12h"`
 
   - `role: "user"`
 
@@ -132631,7 +133099,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
       Timestamped frames and audio for a requested video interval.
 
-      - `ResponseVideoMedia object { audio, frames }`
+      - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
         Timestamped frames and audio for a requested video interval.
 
@@ -132646,6 +133114,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
           - `timestamp_seconds: number`
 
           - `image_url: optional string`
+
+        - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+          Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+          - `mode: "explicit" (default: "explicit")`
+
+            The breakpoint mode. Always `explicit`.
+
+            - `"explicit"`
+
+          - `ttl: optional "30m" or "12h"`
+
+            The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+            - `"30m"`
+
+            - `"12h"`
 
       - `string`
 
@@ -136432,7 +136918,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -136447,6 +136933,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -140244,7 +140748,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -140259,6 +140763,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -148231,7 +148753,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           Timestamped frames and audio for a requested video interval.
 
-          - `ResponseVideoMedia object { audio, frames }`
+          - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
             Timestamped frames and audio for a requested video interval.
 
@@ -148246,6 +148768,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
               - `timestamp_seconds: number`
 
               - `image_url: optional string`
+
+            - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+              Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
 
           - `string`
 
@@ -150681,7 +151221,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
         - `"12h"`
 
-  - `ResponseReturnedVideoReference object { execution, type, file_id, video_id }`
+  - `ResponseReturnedVideoReference object { execution, type, file_id, 2 more }`
 
     A stored video reference with its resolved execution mode and source ID.
 
@@ -150699,13 +151239,31 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
       The uploaded file ID returned for server execution.
 
+    - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+      Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+      - `mode: "explicit" (default: "explicit")`
+
+        The breakpoint mode. Always `explicit`.
+
+        - `"explicit"`
+
+      - `ttl: optional "30m" or "12h"`
+
+        The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+        - `"30m"`
+
+        - `"12h"`
+
     - `video_id: optional string`
 
       The local identifier returned for client execution.
 
 ### Response Returned Video Reference
 
-- `ResponseReturnedVideoReference object { execution, type, file_id, video_id }`
+- `ResponseReturnedVideoReference object { execution, type, file_id, 2 more }`
 
   A stored video reference with its resolved execution mode and source ID.
 
@@ -150722,6 +151280,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
   - `file_id: optional string`
 
     The uploaded file ID returned for server execution.
+
+  - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+    Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+    - `mode: "explicit" (default: "explicit")`
+
+      The breakpoint mode. Always `explicit`.
+
+      - `"explicit"`
+
+    - `ttl: optional "30m" or "12h"`
+
+      The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+      - `"30m"`
+
+      - `"12h"`
 
   - `video_id: optional string`
 
@@ -159845,7 +160421,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
             Timestamped frames and audio for a requested video interval.
 
-            - `ResponseVideoMedia object { audio, frames }`
+            - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
               Timestamped frames and audio for a requested video interval.
 
@@ -159860,6 +160436,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
                 - `timestamp_seconds: number`
 
                 - `image_url: optional string`
+
+              - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+                Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+                - `mode: "explicit" (default: "explicit")`
+
+                  The breakpoint mode. Always `explicit`.
+
+                  - `"explicit"`
+
+                - `ttl: optional "30m" or "12h"`
+
+                  The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                  - `"30m"`
+
+                  - `"12h"`
 
             - `string`
 
@@ -163907,7 +164501,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
         - `"12h"`
 
-  - `ResponseClientVideoReference object { execution, type, video_id }`
+  - `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
     A video the client reads locally.
 
@@ -163925,7 +164519,25 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
       `minLength: 1`, `maxLength: 64`
 
-  - `ResponseHostedVideoReference object { execution, file_id, type }`
+    - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+      Marks the end of the prompt prefix through this reference, before any reads.
+
+      - `mode: "explicit" (default: "explicit")`
+
+        The breakpoint mode. Always `explicit`.
+
+        - `"explicit"`
+
+      - `ttl: optional "30m" or "12h"`
+
+        The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+        - `"30m"`
+
+        - `"12h"`
+
+  - `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
     An uploaded video the server reads through the Files API.
 
@@ -163942,6 +164554,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
     - `type: "input_video_reference" (default: "input_video_reference")`
 
       - `"input_video_reference"`
+
+    - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+      Marks the end of the prompt prefix through this reference, before any reads.
+
+      - `mode: "explicit" (default: "explicit")`
+
+        The breakpoint mode. Always `explicit`.
+
+        - `"explicit"`
+
+      - `ttl: optional "30m" or "12h"`
+
+        The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+        - `"30m"`
+
+        - `"12h"`
 
 ### Response Video Frame Options
 
@@ -163989,7 +164619,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
 ### Response Video Media
 
-- `ResponseVideoMedia object { audio, frames }`
+- `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
   Timestamped frames and audio for a requested video interval.
 
@@ -164005,9 +164635,27 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
     - `image_url: optional string`
 
+  - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+    Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+    - `mode: "explicit" (default: "explicit")`
+
+      The breakpoint mode. Always `explicit`.
+
+      - `"explicit"`
+
+    - `ttl: optional "30m" or "12h"`
+
+      The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+      - `"30m"`
+
+      - `"12h"`
+
 ### Response Video Media Input
 
-- `ResponseVideoMediaInput object { audio, frames }`
+- `ResponseVideoMediaInput object { audio, frames, prompt_cache_breakpoint }`
 
   Timestamped frames and audio for a requested video interval.
 
@@ -164042,6 +164690,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
       The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
 
       `minimum: 0`
+
+  - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+    Marks the end of the prompt prefix through all frames and audio in this read.
+
+    - `mode: "explicit" (default: "explicit")`
+
+      The breakpoint mode. Always `explicit`.
+
+      - `"explicit"`
+
+    - `ttl: optional "30m" or "12h"`
+
+      The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+      - `"30m"`
+
+      - `"12h"`
 
 ### Response Video Metadata
 
@@ -164293,7 +164959,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
     Return a diagnostic string if the requested media could not be read.
 
-    - `ResponseVideoMediaInput object { audio, frames }`
+    - `ResponseVideoMediaInput object { audio, frames, prompt_cache_breakpoint }`
 
       Timestamped frames and audio for a requested video interval.
 
@@ -164328,6 +164994,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
           The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
 
           `minimum: 0`
+
+      - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+        Marks the end of the prompt prefix through all frames and audio in this read.
+
+        - `mode: "explicit" (default: "explicit")`
+
+          The breakpoint mode. Always `explicit`.
+
+          - `"explicit"`
+
+        - `ttl: optional "30m" or "12h"`
+
+          The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+          - `"30m"`
+
+          - `"12h"`
 
     - `string`
 
@@ -169436,7 +170120,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
               - `"12h"`
 
-        - `ResponseClientVideoReference object { execution, type, video_id }`
+        - `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
           A video the client reads locally.
 
@@ -169454,7 +170138,25 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
             `minLength: 1`, `maxLength: 64`
 
-        - `ResponseHostedVideoReference object { execution, file_id, type }`
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through this reference, before any reads.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
+
+        - `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
           An uploaded video the server reads through the Files API.
 
@@ -169471,6 +170173,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
           - `type: "input_video_reference" (default: "input_video_reference")`
 
             - `"input_video_reference"`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through this reference, before any reads.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `ResponseContentPartBufferReference object { buffer_id, type }`
 
@@ -169708,7 +170428,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
       Return a diagnostic string if the requested media could not be read.
 
-      - `ResponseVideoMediaInput object { audio, frames }`
+      - `ResponseVideoMediaInput object { audio, frames, prompt_cache_breakpoint }`
 
         Timestamped frames and audio for a requested video interval.
 
@@ -169743,6 +170463,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
             The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
 
             `minimum: 0`
+
+        - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+          Marks the end of the prompt prefix through all frames and audio in this read.
+
+          - `mode: "explicit" (default: "explicit")`
+
+            The breakpoint mode. Always `explicit`.
+
+            - `"explicit"`
+
+          - `ttl: optional "30m" or "12h"`
+
+            The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+            - `"30m"`
+
+            - `"12h"`
 
       - `string`
 
@@ -170029,7 +170767,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
             - `"12h"`
 
-      - `ResponseClientVideoReference object { execution, type, video_id }`
+      - `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
         A video the client reads locally.
 
@@ -170047,7 +170785,25 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
           `minLength: 1`, `maxLength: 64`
 
-      - `ResponseHostedVideoReference object { execution, file_id, type }`
+        - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+          Marks the end of the prompt prefix through this reference, before any reads.
+
+          - `mode: "explicit" (default: "explicit")`
+
+            The breakpoint mode. Always `explicit`.
+
+            - `"explicit"`
+
+          - `ttl: optional "30m" or "12h"`
+
+            The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+            - `"30m"`
+
+            - `"12h"`
+
+      - `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
         An uploaded video the server reads through the Files API.
 
@@ -170064,6 +170820,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
         - `type: "input_video_reference" (default: "input_video_reference")`
 
           - `"input_video_reference"`
+
+        - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+          Marks the end of the prompt prefix through this reference, before any reads.
+
+          - `mode: "explicit" (default: "explicit")`
+
+            The breakpoint mode. Always `explicit`.
+
+            - `"explicit"`
+
+          - `ttl: optional "30m" or "12h"`
+
+            The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+            - `"30m"`
+
+            - `"12h"`
 
       - `ResponseContentPartBufferReference object { buffer_id, type }`
 
@@ -178006,7 +178780,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
                     - `"12h"`
 
-              - `ResponseClientVideoReference object { execution, type, video_id }`
+              - `ResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
                 A video the client reads locally.
 
@@ -178024,7 +178798,25 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
                   `minLength: 1`, `maxLength: 64`
 
-              - `ResponseHostedVideoReference object { execution, file_id, type }`
+                - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+                  Marks the end of the prompt prefix through this reference, before any reads.
+
+                  - `mode: "explicit" (default: "explicit")`
+
+                    The breakpoint mode. Always `explicit`.
+
+                    - `"explicit"`
+
+                  - `ttl: optional "30m" or "12h"`
+
+                    The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                    - `"30m"`
+
+                    - `"12h"`
+
+              - `ResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
                 An uploaded video the server reads through the Files API.
 
@@ -178041,6 +178833,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
                 - `type: "input_video_reference" (default: "input_video_reference")`
 
                   - `"input_video_reference"`
+
+                - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+                  Marks the end of the prompt prefix through this reference, before any reads.
+
+                  - `mode: "explicit" (default: "explicit")`
+
+                    The breakpoint mode. Always `explicit`.
+
+                    - `"explicit"`
+
+                  - `ttl: optional "30m" or "12h"`
+
+                    The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                    - `"30m"`
+
+                    - `"12h"`
 
               - `ResponseContentPartBufferReference object { buffer_id, type }`
 
@@ -178278,7 +179088,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
 
             Return a diagnostic string if the requested media could not be read.
 
-            - `ResponseVideoMediaInput object { audio, frames }`
+            - `ResponseVideoMediaInput object { audio, frames, prompt_cache_breakpoint }`
 
               Timestamped frames and audio for a requested video interval.
 
@@ -178313,6 +179123,24 @@ curl https://api.openai.com/v1/responses/resp_123 \
                   The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
 
                   `minimum: 0`
+
+              - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+                Marks the end of the prompt prefix through all frames and audio in this read.
+
+                - `mode: "explicit" (default: "explicit")`
+
+                  The breakpoint mode. Always `explicit`.
+
+                  - `"explicit"`
+
+                - `ttl: optional "30m" or "12h"`
+
+                  The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                  - `"30m"`
+
+                  - `"12h"`
 
             - `string`
 
@@ -182548,7 +183376,7 @@ Returns a list of input items for a given response.
 
               - `"12h"`
 
-        - `ResponseReturnedVideoReference object { execution, type, file_id, video_id }`
+        - `ResponseReturnedVideoReference object { execution, type, file_id, 2 more }`
 
           A stored video reference with its resolved execution mode and source ID.
 
@@ -182565,6 +183393,24 @@ Returns a list of input items for a given response.
           - `file_id: optional string`
 
             The uploaded file ID returned for server execution.
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
           - `video_id: optional string`
 
@@ -186355,7 +187201,7 @@ Returns a list of input items for a given response.
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -186370,6 +187216,24 @@ Returns a list of input items for a given response.
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -186633,7 +187497,7 @@ curl https://api.openai.com/v1/responses/resp_abc123/input_items \
 
               - `"12h"`
 
-        - `ResponseReturnedVideoReference object { execution, type, file_id, video_id }`
+        - `ResponseReturnedVideoReference object { execution, type, file_id, 2 more }`
 
           A stored video reference with its resolved execution mode and source ID.
 
@@ -186650,6 +187514,24 @@ curl https://api.openai.com/v1/responses/resp_abc123/input_items \
           - `file_id: optional string`
 
             The uploaded file ID returned for server execution.
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
           - `video_id: optional string`
 
@@ -190440,7 +191322,7 @@ curl https://api.openai.com/v1/responses/resp_abc123/input_items \
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -190455,6 +191337,24 @@ curl https://api.openai.com/v1/responses/resp_abc123/input_items \
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 

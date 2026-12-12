@@ -5771,7 +5771,7 @@ Content type: `application/json`
 
               - `"12h"`
 
-        - `BetaResponseClientVideoReference object { execution, type, video_id }`
+        - `BetaResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
           A video the client reads locally.
 
@@ -5789,7 +5789,25 @@ Content type: `application/json`
 
             `minLength: 1`, `maxLength: 64`
 
-        - `BetaResponseHostedVideoReference object { execution, file_id, type }`
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through this reference, before any reads.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
+
+        - `BetaResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
           An uploaded video the server reads through the Files API.
 
@@ -5806,6 +5824,24 @@ Content type: `application/json`
           - `type: "input_video_reference" (default: "input_video_reference")`
 
             - `"input_video_reference"`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through this reference, before any reads.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
       - `role: "user"`
 
@@ -9360,7 +9396,7 @@ Content type: `application/json`
 
         Return a diagnostic string if the requested media could not be read.
 
-        - `BetaResponseVideoMediaInput object { audio, frames }`
+        - `BetaResponseVideoMediaInput object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -9395,6 +9431,24 @@ Content type: `application/json`
               The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
 
               `minimum: 0`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through all frames and audio in this read.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -19919,7 +19973,7 @@ Content type: `application/json`
 
         Timestamped frames and audio for a requested video interval.
 
-        - `BetaResponseVideoMedia object { audio, frames }`
+        - `BetaResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -19934,6 +19988,24 @@ Content type: `application/json`
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 

@@ -263,7 +263,7 @@ Returns a list of input items for a given response.
 
               - `"12h"`
 
-        - `ResponseReturnedVideoReference object { execution, type, file_id, video_id }`
+        - `ResponseReturnedVideoReference object { execution, type, file_id, 2 more }`
 
           A stored video reference with its resolved execution mode and source ID.
 
@@ -280,6 +280,24 @@ Returns a list of input items for a given response.
           - `file_id: optional string`
 
             The uploaded file ID returned for server execution.
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
           - `video_id: optional string`
 
@@ -4070,7 +4088,7 @@ Returns a list of input items for a given response.
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -4085,6 +4103,24 @@ Returns a list of input items for a given response.
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -4348,7 +4384,7 @@ curl https://api.openai.com/v1/responses/resp_abc123/input_items \
 
               - `"12h"`
 
-        - `ResponseReturnedVideoReference object { execution, type, file_id, video_id }`
+        - `ResponseReturnedVideoReference object { execution, type, file_id, 2 more }`
 
           A stored video reference with its resolved execution mode and source ID.
 
@@ -4365,6 +4401,24 @@ curl https://api.openai.com/v1/responses/resp_abc123/input_items \
           - `file_id: optional string`
 
             The uploaded file ID returned for server execution.
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
           - `video_id: optional string`
 
@@ -8155,7 +8209,7 @@ curl https://api.openai.com/v1/responses/resp_abc123/input_items \
 
         Timestamped frames and audio for a requested video interval.
 
-        - `ResponseVideoMedia object { audio, frames }`
+        - `ResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -8170,6 +8224,24 @@ curl https://api.openai.com/v1/responses/resp_abc123/input_items \
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 

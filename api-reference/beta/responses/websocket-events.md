@@ -9114,7 +9114,7 @@ Schema name: `BetaResponsesClientEventResponseCreate`
 
                 - `"12h"`
 
-          - `BetaResponseClientVideoReference object { execution, type, video_id }`
+          - `BetaResponseClientVideoReference object { execution, type, video_id, prompt_cache_breakpoint }`
 
             A video the client reads locally.
 
@@ -9132,7 +9132,25 @@ Schema name: `BetaResponsesClientEventResponseCreate`
 
               `minLength: 1`, `maxLength: 64`
 
-          - `BetaResponseHostedVideoReference object { execution, file_id, type }`
+            - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+              Marks the end of the prompt prefix through this reference, before any reads.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
+
+          - `BetaResponseHostedVideoReference object { execution, file_id, type, prompt_cache_breakpoint }`
 
             An uploaded video the server reads through the Files API.
 
@@ -9149,6 +9167,24 @@ Schema name: `BetaResponsesClientEventResponseCreate`
             - `type: "input_video_reference" (default: "input_video_reference")`
 
               - `"input_video_reference"`
+
+            - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+              Marks the end of the prompt prefix through this reference, before any reads.
+
+              - `mode: "explicit" (default: "explicit")`
+
+                The breakpoint mode. Always `explicit`.
+
+                - `"explicit"`
+
+              - `ttl: optional "30m" or "12h"`
+
+                The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+                - `"30m"`
+
+                - `"12h"`
 
           - `BetaResponseContentPartBufferReference object { buffer_id, type }`
 
@@ -9418,7 +9454,7 @@ Schema name: `BetaResponsesClientEventResponseCreate`
 
         Return a diagnostic string if the requested media could not be read.
 
-        - `BetaResponseVideoMediaInput object { audio, frames }`
+        - `BetaResponseVideoMediaInput object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -9453,6 +9489,24 @@ Schema name: `BetaResponsesClientEventResponseCreate`
               The decoded frame's timestamp in source seconds. It must fall in the requested interval, inclusive of the start and exclusive of the end, with the end capped at the source duration.
 
               `minimum: 0`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }  or null`
+
+            Marks the end of the prompt prefix through all frames and audio in this read.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -32695,7 +32749,7 @@ Schema name: `BetaResponseCreatedEvent`
 
         Timestamped frames and audio for a requested video interval.
 
-        - `BetaResponseVideoMedia object { audio, frames }`
+        - `BetaResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -32710,6 +32764,24 @@ Schema name: `BetaResponseCreatedEvent`
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -43246,7 +43318,7 @@ Schema name: `BetaResponseInProgressEvent`
 
         Timestamped frames and audio for a requested video interval.
 
-        - `BetaResponseVideoMedia object { audio, frames }`
+        - `BetaResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -43261,6 +43333,24 @@ Schema name: `BetaResponseInProgressEvent`
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -53797,7 +53887,7 @@ Schema name: `BetaResponseCompletedEvent`
 
         Timestamped frames and audio for a requested video interval.
 
-        - `BetaResponseVideoMedia object { audio, frames }`
+        - `BetaResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -53812,6 +53902,24 @@ Schema name: `BetaResponseCompletedEvent`
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -64372,7 +64480,7 @@ Schema name: `BetaResponseFailedEvent`
 
         Timestamped frames and audio for a requested video interval.
 
-        - `BetaResponseVideoMedia object { audio, frames }`
+        - `BetaResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -64387,6 +64495,24 @@ Schema name: `BetaResponseFailedEvent`
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -74927,7 +75053,7 @@ Schema name: `BetaResponseIncompleteEvent`
 
         Timestamped frames and audio for a requested video interval.
 
-        - `BetaResponseVideoMedia object { audio, frames }`
+        - `BetaResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -74942,6 +75068,24 @@ Schema name: `BetaResponseIncompleteEvent`
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
@@ -81346,7 +81490,7 @@ Schema name: `BetaResponseOutputItemAddedEvent`
 
       Timestamped frames and audio for a requested video interval.
 
-      - `BetaResponseVideoMedia object { audio, frames }`
+      - `BetaResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
         Timestamped frames and audio for a requested video interval.
 
@@ -81361,6 +81505,24 @@ Schema name: `BetaResponseOutputItemAddedEvent`
           - `timestamp_seconds: number`
 
           - `image_url: optional string`
+
+        - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+          Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+          - `mode: "explicit" (default: "explicit")`
+
+            The breakpoint mode. Always `explicit`.
+
+            - `"explicit"`
+
+          - `ttl: optional "30m" or "12h"`
+
+            The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+            - `"30m"`
+
+            - `"12h"`
 
       - `string`
 
@@ -85725,7 +85887,7 @@ Schema name: `BetaResponseOutputItemDoneEvent`
 
       Timestamped frames and audio for a requested video interval.
 
-      - `BetaResponseVideoMedia object { audio, frames }`
+      - `BetaResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
         Timestamped frames and audio for a requested video interval.
 
@@ -85740,6 +85902,24 @@ Schema name: `BetaResponseOutputItemDoneEvent`
           - `timestamp_seconds: number`
 
           - `image_url: optional string`
+
+        - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+          Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+          - `mode: "explicit" (default: "explicit")`
+
+            The breakpoint mode. Always `explicit`.
+
+            - `"explicit"`
+
+          - `ttl: optional "30m" or "12h"`
+
+            The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+            - `"30m"`
+
+            - `"12h"`
 
       - `string`
 
@@ -96964,7 +97144,7 @@ Schema name: `BetaResponseQueuedEvent`
 
         Timestamped frames and audio for a requested video interval.
 
-        - `BetaResponseVideoMedia object { audio, frames }`
+        - `BetaResponseVideoMedia object { audio, frames, prompt_cache_breakpoint }`
 
           Timestamped frames and audio for a requested video interval.
 
@@ -96979,6 +97159,24 @@ Schema name: `BetaResponseQueuedEvent`
             - `timestamp_seconds: number`
 
             - `image_url: optional string`
+
+          - `prompt_cache_breakpoint: optional object { mode, ttl }`
+
+            Marks the exact end of a reusable prompt prefix. When `ttl` is omitted, the breakpoint inherits the request's `prompt_cache_options.ttl`; the boundary is not rounded to a token block.
+
+            - `mode: "explicit" (default: "explicit")`
+
+              The breakpoint mode. Always `explicit`.
+
+              - `"explicit"`
+
+            - `ttl: optional "30m" or "12h"`
+
+              The minimum lifetime of this cache breakpoint. Defaults to the request TTL.
+
+              - `"30m"`
+
+              - `"12h"`
 
         - `string`
 
