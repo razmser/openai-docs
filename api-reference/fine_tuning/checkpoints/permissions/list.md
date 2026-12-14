@@ -2,6 +2,8 @@
 
 **get** `/fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions`
 
+This endpoint shuts down on December 15, 2026. See the [fine-tuning shutdown timeline](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+
 **NOTE:** This endpoint requires an [admin API key](../../../admin/organization/admin_api_keys/index.md).
 
 Organization owners can use this endpoint to view all permissions for a fine-tuned model checkpoint.
