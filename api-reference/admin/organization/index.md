@@ -23726,6 +23726,14 @@ Get completions usage details for the organization.
 
   Return only usage for these API keys.
 
+- `api_source: optional "agents_api" or "unlabeled"`
+
+  Filter by product attribution. agents_api selects activity attributed to Agents; unlabeled selects all other activity this endpoint reports, including missing or unknown attribution. Unlabeled does not necessarily mean Direct API usage. Omit to include all eligible sources.
+
+  - `"agents_api"`
+
+  - `"unlabeled"`
+
 - `batch: optional boolean`
 
   If `true`, return batch jobs only. If `false`, return non-batch jobs only. By default, return both.
@@ -24343,6 +24351,14 @@ Get costs details for the organization.
 
   Return only costs for these API keys.
 
+- `api_source: optional "agents_api" or "unlabeled"`
+
+  Filter by product attribution. agents_api selects activity attributed to Agents; unlabeled selects all other activity this endpoint reports, including missing or unknown attribution. Unlabeled does not necessarily mean Direct API usage. Omit to include all eligible sources.
+
+  - `"agents_api"`
+
+  - `"unlabeled"`
+
 - `bucket_width: optional "1d" (default: "1d")`
 
   Width of each time bucket in response. Currently only `1d` is supported, default to `1d`.
@@ -24353,9 +24369,9 @@ Get costs details for the organization.
 
   End time (Unix seconds) of the query time range, exclusive.
 
-- `group_by: optional array of "project_id" or "user_id" or "line_item" or 3 more`
+- `group_by: optional array of "project_id" or "user_id" or "line_item" or 4 more`
 
-  Group the costs by the specified fields. Supported fields include `project_id`, `user_id`, `line_item`, `api_key_id`, `api_source`, and `completion_window`. Support for combining `user_id` with `project_id` grouping or the `project_ids` filter depends on the organization and requested time range. Unsupported combinations return HTTP 400. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null. When grouped by `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or applicable window is available. Without window grouping, `completion_window` is null. Unlabeled does not imply Standard traffic. The field may be omitted when completion-window reporting is unavailable. Batch's 24h window and legacy Flex scheduling are not included. Existing line item names and exact-name filters are unchanged. Keep the same grouping and filters when following `next_page`.
+  Group the costs by the specified fields. Supported fields include `project_id`, `user_id`, `line_item`, `api_key_id`, `model_family`, `api_source`, and `completion_window`. Support for combining `user_id` with `project_id` grouping or the `project_ids` filter depends on the organization and requested time range. Unsupported combinations return HTTP 400. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null. When grouped by `model_family`, results include the billing reporting-family label. Charges without a mapping remain in the null family group so totals still reconcile. Without family grouping, `model_family` is null, including when a family filter is used. Family names may be added over time; clients should accept names they do not recognize. When grouped by `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or applicable window is available. Without window grouping, `completion_window` is null. Unlabeled does not imply Standard traffic. The field may be omitted when completion-window reporting is unavailable. Batch's 24h window and legacy Flex scheduling are not included. Existing line item names and exact-name filters are unchanged. Keep the same grouping and filters when following `next_page`.
 
   - `"project_id"`
 
@@ -24364,6 +24380,8 @@ Get costs details for the organization.
   - `"line_item"`
 
   - `"api_key_id"`
+
+  - `"model_family"`
 
   - `"api_source"`
 
@@ -24376,6 +24394,62 @@ Get costs details for the organization.
 - `line_items: optional array of string`
 
   Return only costs for these exact line item names. Each value must match the complete `line_item` value, for example `gpt-6.3-astra, input_tokens`.
+
+- `model_families: optional string or "gpt-5.5" or "gpt-5.4" or "gpt-5.2" or 6 more or array of CostModelFamily`
+
+  Filter by exact billing reporting-family names. Pass one name or repeat model_families[] for multiple names; any listed name may match, and other filters still apply. Unknown nonempty names match no records. Omit for all families. Empty strings, empty arrays, and empty array entries are invalid. Wildcards, aliases, and a selector for the null family are not supported.
+
+  - `string`
+
+    `minLength: 1`
+
+  - `"gpt-5.5" or "gpt-5.4" or "gpt-5.2" or 6 more`
+
+    - `"gpt-5.5"`
+
+    - `"gpt-5.4"`
+
+    - `"gpt-5.2"`
+
+    - `"gpt-5.1"`
+
+    - `"gpt-5"`
+
+    - `"gpt-4.1"`
+
+    - `"gpt-4o"`
+
+    - `"o3"`
+
+    - `"o4-mini"`
+
+  - `array of CostModelFamily`
+
+    `minItems: 1`
+
+    - `string`
+
+      `minLength: 1`
+
+    - `"gpt-5.5" or "gpt-5.4" or "gpt-5.2" or 6 more`
+
+      - `"gpt-5.5"`
+
+      - `"gpt-5.4"`
+
+      - `"gpt-5.2"`
+
+      - `"gpt-5.1"`
+
+      - `"gpt-5"`
+
+      - `"gpt-4.1"`
+
+      - `"gpt-4o"`
+
+      - `"o3"`
+
+      - `"o4-mini"`
 
 - `page: optional string`
 
@@ -24395,7 +24469,7 @@ Get costs details for the organization.
 
     - `"bucket"`
 
-  - `results: array of object { amount, line_item, object, 9 more }`
+  - `results: array of object { amount, line_item, object, 10 more }`
 
     - `amount: object { currency, value }`
 
@@ -24430,6 +24504,10 @@ Get costs details for the organization.
     - `model: optional string or null`
 
       The model associated with the billed product, including purchased capacity. This may differ from the model ID used in a request, including fine-tuned model IDs. Null when line_item is null or a model association is unavailable or not applicable.
+
+    - `model_family: optional string or null`
+
+      Billing reporting-family label when grouped by model_family. Null for charges without a mapping, or when not grouped by family, even if filtered. New labels may be added, and some labels describe non-model charges.
 
     - `quantity: optional number or null`
 
@@ -24498,6 +24576,8 @@ curl "https://api.openai.com/v1/organization/costs?start_time=1796256000" \
           "line_item": null,
           "model": null,
           "token_type": null,
+          "model_family": null,
+          "api_source": null,
           "completion_window": null,
           "project_id": null
         }
@@ -28391,6 +28471,34 @@ curl "https://api.openai.com/v1/organization/usage/web_search_calls?start_time=1
 
 ## Domain Types
 
+### Cost Model Family
+
+- `CostModelFamily = string or "gpt-5.5" or "gpt-5.4" or "gpt-5.2" or 6 more`
+
+  - `string`
+
+    `minLength: 1`
+
+  - `"gpt-5.5" or "gpt-5.4" or "gpt-5.2" or 6 more`
+
+    - `"gpt-5.5"`
+
+    - `"gpt-5.4"`
+
+    - `"gpt-5.2"`
+
+    - `"gpt-5.1"`
+
+    - `"gpt-5"`
+
+    - `"gpt-4.1"`
+
+    - `"gpt-4o"`
+
+    - `"o3"`
+
+    - `"o4-mini"`
+
 ### Cost Quantity Unit
 
 - `CostQuantityUnit = string or "tokens" or "1000_tokens" or "duration_seconds" or 5 more`
@@ -30381,7 +30489,7 @@ curl "https://api.openai.com/v1/organization/usage/web_search_calls?start_time=1
 
     - `"bucket"`
 
-  - `results: array of object { amount, line_item, object, 9 more }`
+  - `results: array of object { amount, line_item, object, 10 more }`
 
     - `amount: object { currency, value }`
 
@@ -30416,6 +30524,10 @@ curl "https://api.openai.com/v1/organization/usage/web_search_calls?start_time=1
     - `model: optional string or null`
 
       The model associated with the billed product, including purchased capacity. This may differ from the model ID used in a request, including fine-tuned model IDs. Null when line_item is null or a model association is unavailable or not applicable.
+
+    - `model_family: optional string or null`
+
+      Billing reporting-family label when grouped by model_family. Null for charges without a mapping, or when not grouped by family, even if filtered. New labels may be added, and some labels describe non-model charges.
 
     - `quantity: optional number or null`
 
@@ -35033,32 +35145,32 @@ Content type: `application/json`
 
 ```http
 curl https://api.openai.com/v1/organization/webhook_endpoints \
-    -H 'Content-Type: application/json' \
-    -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
-    -d '{
-          "event_types": [
-            "x"
-          ],
-          "name": "x",
-          "url": "url"
-        }'
+  -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Safety warnings",
+    "url": "https://example.com/openai/webhooks",
+    "event_types": [
+      "safety.warning_issued"
+    ]
+  }'
 ```
 
-#### 200 — Example
+#### Response example
 
 ```json
 {
-  "id": "id",
-  "created_at": 0,
-  "event_types": [
-    "string"
-  ],
-  "name": "name",
+  "id": "whe_123",
   "object": "webhook_endpoint",
-  "signing_secret": "signing_secret",
-  "signing_secret_hint": "signing_secret_hint",
-  "updated_at": 0,
-  "url": "url"
+  "created_at": 1797379200,
+  "name": "Safety warnings",
+  "url": "https://example.com/openai/webhooks",
+  "event_types": [
+    "safety.warning_issued"
+  ],
+  "signing_secret_hint": "whsec_...abcd",
+  "updated_at": null,
+  "signing_secret": "whsec_example_abcd"
 }
 ```
 
@@ -35099,18 +35211,17 @@ Deletes a webhook endpoint for the authenticated organization.
 ### Example
 
 ```http
-curl https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID \
-    -X DELETE \
-    -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+curl -X DELETE "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID" \
+  -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
 ```
 
-#### 200 — Example
+#### Response example
 
 ```json
 {
-  "id": "id",
-  "deleted": true,
-  "object": "webhook_endpoint.deleted"
+  "id": "whe_123",
+  "object": "webhook_endpoint.deleted",
+  "deleted": true
 }
 ```
 
@@ -35206,31 +35317,31 @@ Returns webhook endpoints for the authenticated organization in creation order.
 
 ```http
 curl https://api.openai.com/v1/organization/webhook_endpoints \
-    -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+  -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
 ```
 
-#### 200 — Example
+#### Response example
 
 ```json
 {
+  "object": "list",
   "data": [
     {
-      "id": "id",
-      "created_at": 0,
-      "event_types": [
-        "string"
-      ],
-      "name": "name",
+      "id": "whe_123",
       "object": "webhook_endpoint",
-      "signing_secret_hint": "signing_secret_hint",
-      "updated_at": 0,
-      "url": "url"
+      "created_at": 1797379200,
+      "name": "Safety warnings",
+      "url": "https://example.com/openai/webhooks",
+      "event_types": [
+        "safety.warning_issued"
+      ],
+      "signing_secret_hint": "whsec_...abcd",
+      "updated_at": null
     }
   ],
-  "first_id": "first_id",
-  "has_more": true,
-  "last_id": "last_id",
-  "object": "list"
+  "first_id": "whe_123",
+  "last_id": "whe_123",
+  "has_more": false
 }
 ```
 
@@ -35291,24 +35402,24 @@ Retrieves a webhook endpoint for the authenticated organization.
 ### Example
 
 ```http
-curl https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID \
-    -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+curl "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID" \
+  -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
 ```
 
-#### 200 — Example
+#### Response example
 
 ```json
 {
-  "id": "id",
-  "created_at": 0,
-  "event_types": [
-    "string"
-  ],
-  "name": "name",
+  "id": "whe_123",
   "object": "webhook_endpoint",
-  "signing_secret_hint": "signing_secret_hint",
-  "updated_at": 0,
-  "url": "url"
+  "created_at": 1797379200,
+  "name": "Safety warnings",
+  "url": "https://example.com/openai/webhooks",
+  "event_types": [
+    "safety.warning_issued"
+  ],
+  "signing_secret_hint": "whsec_...abcd",
+  "updated_at": null
 }
 ```
 
@@ -35381,26 +35492,27 @@ Content type: `application/json`
 ### Example
 
 ```http
-curl https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID/rotate_secret \
-    -X POST \
-    -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+curl "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID/rotate_secret" \
+  -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"keep_old_secret_active_for_24_hours": true}'
 ```
 
-#### 200 — Example
+#### Response example
 
 ```json
 {
-  "id": "id",
-  "created_at": 0,
-  "event_types": [
-    "string"
-  ],
-  "name": "name",
+  "id": "whe_123",
   "object": "webhook_endpoint",
-  "signing_secret": "signing_secret",
-  "signing_secret_hint": "signing_secret_hint",
-  "updated_at": 0,
-  "url": "url"
+  "created_at": 1797379200,
+  "name": "Operations warnings",
+  "url": "https://example.com/openai/webhooks",
+  "event_types": [
+    "safety.warning_issued"
+  ],
+  "signing_secret_hint": "whsec_...wxyz",
+  "updated_at": 1797380100,
+  "signing_secret": "whsec_example_wxyz"
 }
 ```
 
@@ -35459,23 +35571,21 @@ Content type: `application/json`
 ### Example
 
 ```http
-curl https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID/test \
-    -H 'Content-Type: application/json' \
-    -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
-    -d '{
-          "event_type": "x"
-        }'
+curl "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID/test" \
+  -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"event_type": "safety.warning_issued"}'
 ```
 
-#### 200 — Example
+#### Response example
 
 ```json
 {
-  "event_type": "event_type",
   "object": "webhook_endpoint.test",
-  "status_code": 0,
-  "success": true,
-  "webhook_endpoint_id": "webhook_endpoint_id"
+  "webhook_endpoint_id": "whe_123",
+  "event_type": "safety.warning_issued",
+  "status_code": 204,
+  "success": true
 }
 ```
 
@@ -35558,25 +35668,26 @@ Content type: `application/json`
 ### Example
 
 ```http
-curl https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID \
-    -X POST \
-    -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+curl "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID" \
+  -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Operations warnings"}'
 ```
 
-#### 200 — Example
+#### Response example
 
 ```json
 {
-  "id": "id",
-  "created_at": 0,
-  "event_types": [
-    "string"
-  ],
-  "name": "name",
+  "id": "whe_123",
   "object": "webhook_endpoint",
-  "signing_secret_hint": "signing_secret_hint",
-  "updated_at": 0,
-  "url": "url"
+  "created_at": 1797379200,
+  "name": "Operations warnings",
+  "url": "https://example.com/openai/webhooks",
+  "event_types": [
+    "safety.warning_issued"
+  ],
+  "signing_secret_hint": "whsec_...abcd",
+  "updated_at": 1797379800
 }
 ```
 
@@ -35766,17 +35877,18 @@ Returns webhook event types visible to the authenticated organization.
 
 ```http
 curl https://api.openai.com/v1/organization/webhook_event_types \
-    -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
+  -H "Authorization: Bearer $OPENAI_ADMIN_KEY"
 ```
 
-#### 200 — Example
+#### Response example
 
 ```json
 {
+  "object": "list",
   "data": [
-    "string"
-  ],
-  "object": "list"
+    "safety.warning_issued",
+    "safety.deactivation_issued"
+  ]
 }
 ```
 

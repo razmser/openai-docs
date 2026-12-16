@@ -53,22 +53,20 @@ Content type: `application/json`
 ### Example
 
 ```http
-curl https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID/test \
-    -H 'Content-Type: application/json' \
-    -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
-    -d '{
-          "event_type": "x"
-        }'
+curl "https://api.openai.com/v1/organization/webhook_endpoints/$WEBHOOK_ENDPOINT_ID/test" \
+  -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"event_type": "safety.warning_issued"}'
 ```
 
-#### 200 — Example
+#### Response example
 
 ```json
 {
-  "event_type": "event_type",
   "object": "webhook_endpoint.test",
-  "status_code": 0,
-  "success": true,
-  "webhook_endpoint_id": "webhook_endpoint_id"
+  "webhook_endpoint_id": "whe_123",
+  "event_type": "safety.warning_issued",
+  "status_code": 204,
+  "success": true
 }
 ```
