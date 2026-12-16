@@ -1,3 +1,0 @@
-# Get api key settings
-
-The method `get_api_key_settings` is not available in this language.

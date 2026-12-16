@@ -68,7 +68,7 @@ Content type: `application/json`
 
   Configuration for model reasoning. Omission uses the model's default effort.
 
-  - `effort: optional "none" or "minimal" or "low" or 4 more or null`
+  - `effort: optional "none" or "minimal" or "low" or 5 more or null`
 
     The amount of reasoning effort the model should use. Omission lets the model select it.
 
@@ -85,6 +85,8 @@ Content type: `application/json`
     - `"xhigh"`
 
     - `"max"`
+
+    - `"persistent"`
 
   - `summary: optional "concise" or "detailed" or "auto" or null`
 
@@ -544,7 +546,7 @@ Content type: `application/json`
 
     The resolved reasoning configuration, including the model default for an omitted effort.
 
-    - `effort: "none" or "minimal" or "low" or 4 more or null`
+    - `effort: "none" or "minimal" or "low" or 5 more or null`
 
       The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -561,6 +563,8 @@ Content type: `application/json`
       - `"xhigh"`
 
       - `"max"`
+
+      - `"persistent"`
 
     - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -1169,7 +1173,7 @@ Lists reusable agents in the current project. See [agent configuration](https://
 
     The resolved reasoning configuration, including the model default for an omitted effort.
 
-    - `effort: "none" or "minimal" or "low" or 4 more or null`
+    - `effort: "none" or "minimal" or "low" or 5 more or null`
 
       The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -1186,6 +1190,8 @@ Lists reusable agents in the current project. See [agent configuration](https://
       - `"xhigh"`
 
       - `"max"`
+
+      - `"persistent"`
 
     - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -1745,7 +1751,7 @@ Retrieves a reusable agent by ID. See [agent configuration](https://developers.o
 
     The resolved reasoning configuration, including the model default for an omitted effort.
 
-    - `effort: "none" or "minimal" or "low" or 4 more or null`
+    - `effort: "none" or "minimal" or "low" or 5 more or null`
 
       The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -1762,6 +1768,8 @@ Retrieves a reusable agent by ID. See [agent configuration](https://developers.o
       - `"xhigh"`
 
       - `"max"`
+
+      - `"persistent"`
 
     - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -2287,7 +2295,7 @@ Content type: `application/json`
 
   Configuration for model reasoning. Omit to keep the current settings; pass `null` to reset to the model's default effort.
 
-  - `effort: optional "none" or "minimal" or "low" or 4 more or null`
+  - `effort: optional "none" or "minimal" or "low" or 5 more or null`
 
     The amount of reasoning effort the model should use. Omission lets the model select it.
 
@@ -2304,6 +2312,8 @@ Content type: `application/json`
     - `"xhigh"`
 
     - `"max"`
+
+    - `"persistent"`
 
   - `summary: optional "concise" or "detailed" or "auto" or null`
 
@@ -2763,7 +2773,7 @@ Content type: `application/json`
 
     The resolved reasoning configuration, including the model default for an omitted effort.
 
-    - `effort: "none" or "minimal" or "low" or 4 more or null`
+    - `effort: "none" or "minimal" or "low" or 5 more or null`
 
       The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -2780,6 +2790,8 @@ Content type: `application/json`
       - `"xhigh"`
 
       - `"max"`
+
+      - `"persistent"`
 
     - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -3315,7 +3327,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
     The resolved reasoning configuration, including the model default for an omitted effort.
 
-    - `effort: "none" or "minimal" or "low" or 4 more or null`
+    - `effort: "none" or "minimal" or "low" or 5 more or null`
 
       The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -3332,6 +3344,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
       - `"xhigh"`
 
       - `"max"`
+
+      - `"persistent"`
 
     - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -5281,7 +5295,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
   The reasoning configuration used by an agent.
 
-  - `effort: "none" or "minimal" or "low" or 4 more or null`
+  - `effort: "none" or "minimal" or "low" or 5 more or null`
 
     The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -5298,6 +5312,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
     - `"xhigh"`
 
     - `"max"`
+
+    - `"persistent"`
 
   - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -5379,7 +5395,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
   Reasoning configuration for the agent.
 
-  - `effort: optional "none" or "minimal" or "low" or 4 more or null`
+  - `effort: optional "none" or "minimal" or "low" or 5 more or null`
 
     The amount of reasoning effort the model should use. Omission lets the model select it.
 
@@ -5396,6 +5412,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
     - `"xhigh"`
 
     - `"max"`
+
+    - `"persistent"`
 
   - `summary: optional "concise" or "detailed" or "auto" or null`
 
@@ -5565,7 +5583,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
 ### Agent Session
 
-- `AgentSession object { id, agent, created_at, 14 more }`
+- `AgentSession object { id, agent, created_at, 15 more }`
 
   A Managed Agents session.
 
@@ -5621,7 +5639,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
       The agent's reasoning configuration.
 
-      - `effort: "none" or "minimal" or "low" or 4 more or null`
+      - `effort: "none" or "minimal" or "low" or 5 more or null`
 
         The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -5638,6 +5656,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
         - `"xhigh"`
 
         - `"max"`
+
+        - `"persistent"`
 
       - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -6673,6 +6693,70 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
       `format: int64`, `minimum: 1`, `maximum: 43200`
 
+  - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+    The outcome configured by input events, if any.
+
+    - `id: string`
+
+      `minLength: 0`
+
+    - `input: string or array of InputContent`
+
+      The evaluation criteria, optionally accompanied by reference images.
+
+      - `string`
+
+        `minLength: 0`
+
+      - `array of InputContent`
+
+        `minItems: 0`, `maxItems: 2000`
+
+        - `InputText object { text, type }`
+
+          Text input recorded in a session item.
+
+          - `text: string`
+
+            The text supplied to the agent.
+
+            `minLength: 0`
+
+          - `type: "input_text" (default: "input_text")`
+
+            The type of the object. Always `input_text`.
+
+            - `"input_text"`
+
+        - `InputImage object { image_url, type }`
+
+          Image input recorded in a session item.
+
+          - `image_url: string`
+
+            The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+            `minLength: 0`
+
+          - `type: "input_image" (default: "input_image")`
+
+            The type of the object. Always `input_image`.
+
+            - `"input_image"`
+
+    - `max_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+    - `model: string`
+
+      `minLength: 0`
+
+    - `remaining_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
   - `prompt_cache_options: optional object { ttl }  or null`
 
     Default prompt cache lifetime for turns in this session, when configured.
@@ -6685,7 +6769,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
   - `review: optional "none" or "auto_review"`
 
-    Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+    Review applied to eligible actions in this session. Omission means none.
 
     - `"none"`
 
@@ -6767,6 +6851,58 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
     - `"message"`
 
+### Agent Session Budget Consumed Percentage Event
+
+- `AgentSessionBudgetConsumedPercentageEvent object { event_id, session_id, spend_control, 3 more }`
+
+  Emitted when recorded spend crosses an OpenAI-defined percentage of the session limit. A jump across several thresholds emits only the highest newly crossed threshold.
+
+  - `event_id: string`
+
+    The unique event ID. Retries of this crossing retain the same ID.
+
+    `minLength: 0`
+
+  - `session_id: string`
+
+    The session whose spending crossed the threshold.
+
+    `minLength: 0`
+
+  - `spend_control: object { currency, limit }`
+
+    The limit used for this crossing, unaffected by later budget edits.
+
+    - `currency: "usd" (default: "usd")`
+
+      The currency of the limit, always USD.
+
+      - `"usd"`
+
+    - `limit: integer`
+
+      The positive limit in USD cents at the time of this event.
+
+      `format: int64`, `minimum: 1`, `maximum: 4503599627370495`
+
+  - `threshold_percentage: integer`
+
+    The highest newly crossed integer percentage. Additional values may be enabled.
+
+    `format: int64`, `minimum: 1`, `maximum: 100`
+
+  - `type: "agent.session.budget_consumed_percentage" (default: "agent.session.budget_consumed_percentage")`
+
+    The type of the object. Always `agent.session.budget_consumed_percentage`.
+
+    - `"agent.session.budget_consumed_percentage"`
+
+  - `obfuscation: optional string`
+
+    Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+    `minLength: 0`
+
 ### Agent Session Budget Reached Event
 
 - `AgentSessionBudgetReachedEvent object { event_id, session, type, obfuscation }`
@@ -6835,7 +6971,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         The agent's reasoning configuration.
 
-        - `effort: "none" or "minimal" or "low" or 4 more or null`
+        - `effort: "none" or "minimal" or "low" or 5 more or null`
 
           The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -6852,6 +6988,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -7887,6 +8025,70 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         `format: int64`, `minimum: 1`, `maximum: 43200`
 
+    - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+      The outcome configured by input events, if any.
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `input: string or array of InputContent`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`
+
+        - `array of InputContent`
+
+          `minItems: 0`, `maxItems: 2000`
+
+          - `InputText object { text, type }`
+
+            Text input recorded in a session item.
+
+            - `text: string`
+
+              The text supplied to the agent.
+
+              `minLength: 0`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input recorded in a session item.
+
+            - `image_url: string`
+
+              The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+              `minLength: 0`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`
+
+      - `remaining_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
     - `prompt_cache_options: optional object { ttl }  or null`
 
       Default prompt cache lifetime for turns in this session, when configured.
@@ -7899,7 +8101,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
     - `review: optional "none" or "auto_review"`
 
-      Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+      Review applied to eligible actions in this session. Omission means none.
 
       - `"none"`
 
@@ -7985,7 +8187,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         The agent's reasoning configuration.
 
-        - `effort: "none" or "minimal" or "low" or 4 more or null`
+        - `effort: "none" or "minimal" or "low" or 5 more or null`
 
           The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -8002,6 +8204,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -9037,6 +9241,70 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         `format: int64`, `minimum: 1`, `maximum: 43200`
 
+    - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+      The outcome configured by input events, if any.
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `input: string or array of InputContent`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`
+
+        - `array of InputContent`
+
+          `minItems: 0`, `maxItems: 2000`
+
+          - `InputText object { text, type }`
+
+            Text input recorded in a session item.
+
+            - `text: string`
+
+              The text supplied to the agent.
+
+              `minLength: 0`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input recorded in a session item.
+
+            - `image_url: string`
+
+              The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+              `minLength: 0`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`
+
+      - `remaining_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
     - `prompt_cache_options: optional object { ttl }  or null`
 
       Default prompt cache lifetime for turns in this session, when configured.
@@ -9049,7 +9317,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
     - `review: optional "none" or "auto_review"`
 
-      Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+      Review applied to eligible actions in this session. Omission means none.
 
       - `"none"`
 
@@ -10011,9 +10279,523 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
 ### Agent Session Event
 
-- `AgentSessionEvent = AgentSessionErrorEvent or AgentSessionEnvironmentReadyEvent or AgentSessionEnvironmentSuspendedEvent or 32 more`
+- `AgentSessionEvent = AgentSessionOutcomeSet { event_id, outcome_id, session_id, 2 more }  or AgentSessionOutcomeCleared { event_id, outcome_id, session_id, 2 more }  or AgentSessionOutcomeEvaluationStarted { evaluation, event_id, session_id, 3 more }  or 40 more`
 
   An event emitted by a Managed Agents session.
+
+  - `AgentSessionOutcomeSet object { event_id, outcome_id, session_id, 2 more }`
+
+    The outcome is available for evaluation lookups, even before the first turn.
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `outcome_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.set" (default: "agent.session.outcome.set")`
+
+      The type of the object. Always `agent.session.outcome.set`.
+
+      - `"agent.session.outcome.set"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeCleared object { event_id, outcome_id, session_id, 2 more }`
+
+    The outcome removed by a clear_outcome command.
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `outcome_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.cleared" (default: "agent.session.outcome.cleared")`
+
+      The type of the object. Always `agent.session.outcome.cleared`.
+
+      - `"agent.session.outcome.cleared"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationStarted object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+        - `input_tokens: integer`
+
+          The number of input tokens used by the agent.
+
+          `format: int64`
+
+        - `input_tokens_details: object { cached_tokens }`
+
+          A breakdown of the agent's input token usage.
+
+          - `cached_tokens: integer`
+
+            The number of input tokens retrieved from the prompt cache.
+
+            `format: int64`
+
+        - `output_tokens: integer`
+
+          The number of output tokens generated by the agent.
+
+          `format: int64`
+
+        - `output_tokens_details: object { reasoning_tokens }`
+
+          A breakdown of the agent's output token usage.
+
+          - `reasoning_tokens: integer`
+
+            The number of output tokens used for reasoning.
+
+            `format: int64`
+
+        - `total_tokens: integer`
+
+          The total number of input and output tokens used by the agent.
+
+          `format: int64`
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.started" (default: "agent.session.outcome.evaluation.started")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.started`.
+
+      - `"agent.session.outcome.evaluation.started"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationHeartbeat object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.heartbeat" (default: "agent.session.outcome.evaluation.heartbeat")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.heartbeat`.
+
+      - `"agent.session.outcome.evaluation.heartbeat"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationCompleted object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.completed" (default: "agent.session.outcome.evaluation.completed")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.completed`.
+
+      - `"agent.session.outcome.evaluation.completed"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationFailed object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.failed" (default: "agent.session.outcome.evaluation.failed")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.failed`.
+
+      - `"agent.session.outcome.evaluation.failed"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationInterrupted object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.interrupted" (default: "agent.session.outcome.evaluation.interrupted")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.interrupted`.
+
+      - `"agent.session.outcome.evaluation.interrupted"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
 
   - `AgentSessionErrorEvent object { error, event_id, session_id, 2 more }`
 
@@ -10064,6 +10846,56 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
       The type of the object. Always `error`.
 
       - `"error"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionBudgetConsumedPercentageEvent object { event_id, session_id, spend_control, 3 more }`
+
+    Emitted when recorded spend crosses an OpenAI-defined percentage of the session limit. A jump across several thresholds emits only the highest newly crossed threshold.
+
+    - `event_id: string`
+
+      The unique event ID. Retries of this crossing retain the same ID.
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      The session whose spending crossed the threshold.
+
+      `minLength: 0`
+
+    - `spend_control: object { currency, limit }`
+
+      The limit used for this crossing, unaffected by later budget edits.
+
+      - `currency: "usd" (default: "usd")`
+
+        The currency of the limit, always USD.
+
+        - `"usd"`
+
+      - `limit: integer`
+
+        The positive limit in USD cents at the time of this event.
+
+        `format: int64`, `minimum: 1`, `maximum: 4503599627370495`
+
+    - `threshold_percentage: integer`
+
+      The highest newly crossed integer percentage. Additional values may be enabled.
+
+      `format: int64`, `minimum: 1`, `maximum: 100`
+
+    - `type: "agent.session.budget_consumed_percentage" (default: "agent.session.budget_consumed_percentage")`
+
+      The type of the object. Always `agent.session.budget_consumed_percentage`.
+
+      - `"agent.session.budget_consumed_percentage"`
 
     - `obfuscation: optional string`
 
@@ -10415,7 +11247,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
           The agent's reasoning configuration.
 
-          - `effort: "none" or "minimal" or "low" or 4 more or null`
+          - `effort: "none" or "minimal" or "low" or 5 more or null`
 
             The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -10432,6 +11264,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
             - `"xhigh"`
 
             - `"max"`
+
+            - `"persistent"`
 
           - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -11393,44 +12227,6 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         Best-effort token usage for the session, including its subagents, or null if unknown. Recorded usage may change.
 
-        - `input_tokens: integer`
-
-          The number of input tokens used by the agent.
-
-          `format: int64`
-
-        - `input_tokens_details: object { cached_tokens }`
-
-          A breakdown of the agent's input token usage.
-
-          - `cached_tokens: integer`
-
-            The number of input tokens retrieved from the prompt cache.
-
-            `format: int64`
-
-        - `output_tokens: integer`
-
-          The number of output tokens generated by the agent.
-
-          `format: int64`
-
-        - `output_tokens_details: object { reasoning_tokens }`
-
-          A breakdown of the agent's output token usage.
-
-          - `reasoning_tokens: integer`
-
-            The number of output tokens used for reasoning.
-
-            `format: int64`
-
-        - `total_tokens: integer`
-
-          The total number of input and output tokens used by the agent.
-
-          `format: int64`
-
       - `vault_ids: array of string`
 
         The IDs of vaults made available to the session.
@@ -11467,6 +12263,70 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
           `format: int64`, `minimum: 1`, `maximum: 43200`
 
+      - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+        The outcome configured by input events, if any.
+
+        - `id: string`
+
+          `minLength: 0`
+
+        - `input: string or array of InputContent`
+
+          The evaluation criteria, optionally accompanied by reference images.
+
+          - `string`
+
+            `minLength: 0`
+
+          - `array of InputContent`
+
+            `minItems: 0`, `maxItems: 2000`
+
+            - `InputText object { text, type }`
+
+              Text input recorded in a session item.
+
+              - `text: string`
+
+                The text supplied to the agent.
+
+                `minLength: 0`
+
+              - `type: "input_text" (default: "input_text")`
+
+                The type of the object. Always `input_text`.
+
+                - `"input_text"`
+
+            - `InputImage object { image_url, type }`
+
+              Image input recorded in a session item.
+
+              - `image_url: string`
+
+                The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+                `minLength: 0`
+
+              - `type: "input_image" (default: "input_image")`
+
+                The type of the object. Always `input_image`.
+
+                - `"input_image"`
+
+        - `max_iterations: integer`
+
+          `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+        - `model: string`
+
+          `minLength: 0`
+
+        - `remaining_iterations: integer`
+
+          `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
       - `prompt_cache_options: optional object { ttl }  or null`
 
         Default prompt cache lifetime for turns in this session, when configured.
@@ -11479,7 +12339,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
       - `review: optional "none" or "auto_review"`
 
-        Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+        Review applied to eligible actions in this session. Omission means none.
 
         - `"none"`
 
@@ -12173,33 +13033,9 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
               Text input recorded in a session item.
 
-              - `text: string`
-
-                The text supplied to the agent.
-
-                `minLength: 0`
-
-              - `type: "input_text" (default: "input_text")`
-
-                The type of the object. Always `input_text`.
-
-                - `"input_text"`
-
             - `InputImage object { image_url, type }`
 
               Image input recorded in a session item.
-
-              - `image_url: string`
-
-                The URL of the image supplied to the agent, which may be a base64-encoded data URL.
-
-                `minLength: 0`
-
-              - `type: "input_image" (default: "input_image")`
-
-                The type of the object. Always `input_image`.
-
-                - `"input_image"`
 
         - `status: AgentFunctionCallStatus`
 
@@ -14313,7 +15149,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         The agent's reasoning configuration.
 
-        - `effort: "none" or "minimal" or "low" or 4 more or null`
+        - `effort: "none" or "minimal" or "low" or 5 more or null`
 
           The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -14330,6 +15166,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -15365,6 +16203,70 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         `format: int64`, `minimum: 1`, `maximum: 43200`
 
+    - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+      The outcome configured by input events, if any.
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `input: string or array of InputContent`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`
+
+        - `array of InputContent`
+
+          `minItems: 0`, `maxItems: 2000`
+
+          - `InputText object { text, type }`
+
+            Text input recorded in a session item.
+
+            - `text: string`
+
+              The text supplied to the agent.
+
+              `minLength: 0`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input recorded in a session item.
+
+            - `image_url: string`
+
+              The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+              `minLength: 0`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`
+
+      - `remaining_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
     - `prompt_cache_options: optional object { ttl }  or null`
 
       Default prompt cache lifetime for turns in this session, when configured.
@@ -15377,7 +16279,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
     - `review: optional "none" or "auto_review"`
 
-      Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+      Review applied to eligible actions in this session. Omission means none.
 
       - `"none"`
 
@@ -15463,7 +16365,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         The agent's reasoning configuration.
 
-        - `effort: "none" or "minimal" or "low" or 4 more or null`
+        - `effort: "none" or "minimal" or "low" or 5 more or null`
 
           The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -15480,6 +16382,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -16515,6 +17419,70 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         `format: int64`, `minimum: 1`, `maximum: 43200`
 
+    - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+      The outcome configured by input events, if any.
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `input: string or array of InputContent`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`
+
+        - `array of InputContent`
+
+          `minItems: 0`, `maxItems: 2000`
+
+          - `InputText object { text, type }`
+
+            Text input recorded in a session item.
+
+            - `text: string`
+
+              The text supplied to the agent.
+
+              `minLength: 0`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input recorded in a session item.
+
+            - `image_url: string`
+
+              The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+              `minLength: 0`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`
+
+      - `remaining_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
     - `prompt_cache_options: optional object { ttl }  or null`
 
       Default prompt cache lifetime for turns in this session, when configured.
@@ -16527,7 +17495,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
     - `review: optional "none" or "auto_review"`
 
-      Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+      Review applied to eligible actions in this session. Omission means none.
 
       - `"none"`
 
@@ -16613,7 +17581,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         The agent's reasoning configuration.
 
-        - `effort: "none" or "minimal" or "low" or 4 more or null`
+        - `effort: "none" or "minimal" or "low" or 5 more or null`
 
           The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -16630,6 +17598,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -17665,6 +18635,70 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         `format: int64`, `minimum: 1`, `maximum: 43200`
 
+    - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+      The outcome configured by input events, if any.
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `input: string or array of InputContent`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`
+
+        - `array of InputContent`
+
+          `minItems: 0`, `maxItems: 2000`
+
+          - `InputText object { text, type }`
+
+            Text input recorded in a session item.
+
+            - `text: string`
+
+              The text supplied to the agent.
+
+              `minLength: 0`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input recorded in a session item.
+
+            - `image_url: string`
+
+              The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+              `minLength: 0`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`
+
+      - `remaining_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
     - `prompt_cache_options: optional object { ttl }  or null`
 
       Default prompt cache lifetime for turns in this session, when configured.
@@ -17677,7 +18711,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
     - `review: optional "none" or "auto_review"`
 
-      Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+      Review applied to eligible actions in this session. Omission means none.
 
       - `"none"`
 
@@ -17763,7 +18797,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         The agent's reasoning configuration.
 
-        - `effort: "none" or "minimal" or "low" or 4 more or null`
+        - `effort: "none" or "minimal" or "low" or 5 more or null`
 
           The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -17780,6 +18814,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -18815,6 +19851,70 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         `format: int64`, `minimum: 1`, `maximum: 43200`
 
+    - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+      The outcome configured by input events, if any.
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `input: string or array of InputContent`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`
+
+        - `array of InputContent`
+
+          `minItems: 0`, `maxItems: 2000`
+
+          - `InputText object { text, type }`
+
+            Text input recorded in a session item.
+
+            - `text: string`
+
+              The text supplied to the agent.
+
+              `minLength: 0`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input recorded in a session item.
+
+            - `image_url: string`
+
+              The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+              `minLength: 0`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`
+
+      - `remaining_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
     - `prompt_cache_options: optional object { ttl }  or null`
 
       Default prompt cache lifetime for turns in this session, when configured.
@@ -18827,7 +19927,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
     - `review: optional "none" or "auto_review"`
 
-      Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+      Review applied to eligible actions in this session. Omission means none.
 
       - `"none"`
 
@@ -18903,9 +20003,87 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
 ### Agent Session Input Param
 
-- `AgentSessionInputParam = AgentSessionInputMcpApprovalRequestResult { request_id, response, type }  or AgentSessionInputComputerUseApprovalRequestResult { request_id, response, type }  or AgentSessionInputMessage { input, type }  or 2 more`
+- `AgentSessionInputParam = AgentSessionInputSetOutcome { outcome, type }  or AgentSessionInputClearOutcome { type }  or AgentSessionInputMcpApprovalRequestResult { request_id, response, type }  or 4 more`
 
   Input submitted to an existing session.
+
+  - `AgentSessionInputSetOutcome object { outcome, type }`
+
+    Install an outcome for the current and subsequent turns, replacing any previous outcome.
+
+    - `outcome: object { input, max_iterations, model }`
+
+      An outcome is evaluated after successful root turns until its iteration limit is reached.
+
+      - `input: string or array of InputContentParam`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`, `maxLength: 1048576`
+
+        - `array of InputContentParam`
+
+          `minItems: 0`, `maxItems: 16384`
+
+          - `InputText object { text, type }`
+
+            Text input to the model.
+
+            - `text: string`
+
+              The text sent to the model.
+
+              `minLength: 0`, `maxLength: 1048576`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input to the model.
+
+            - `image_url: string`
+
+              The URL of the image sent to the model.
+
+              `minLength: 0`, `maxLength: 1048576`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        Maximum number of evaluations, from 1 to 10.
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`, `maxLength: 1048576`
+
+    - `type: "agent.session.input.set_outcome" (default: "agent.session.input.set_outcome")`
+
+      The type of the object. Always `agent.session.input.set_outcome`.
+
+      - `"agent.session.input.set_outcome"`
+
+  - `AgentSessionInputClearOutcome object { type }`
+
+    Stop pending evaluations and leave the writer running.
+
+    - `type: "agent.session.input.clear_outcome" (default: "agent.session.input.clear_outcome")`
+
+      The type of the object. Always `agent.session.input.clear_outcome`.
+
+      - `"agent.session.input.clear_outcome"`
 
   - `AgentSessionInputMcpApprovalRequestResult object { request_id, response, type }`
 
@@ -19049,33 +20227,9 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
           Text input to the model.
 
-          - `text: string`
-
-            The text sent to the model.
-
-            `minLength: 0`, `maxLength: 1048576`
-
-          - `type: "input_text" (default: "input_text")`
-
-            The type of the object. Always `input_text`.
-
-            - `"input_text"`
-
         - `InputImage object { image_url, type }`
 
           Image input to the model.
-
-          - `image_url: string`
-
-            The URL of the image sent to the model.
-
-            `minLength: 0`, `maxLength: 1048576`
-
-          - `type: "input_image" (default: "input_image")`
-
-            The type of the object. Always `input_image`.
-
-            - `"input_image"`
 
       - `role: "user" (default: "user")`
 
@@ -20437,7 +21591,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         The agent's reasoning configuration.
 
-        - `effort: "none" or "minimal" or "low" or 4 more or null`
+        - `effort: "none" or "minimal" or "low" or 5 more or null`
 
           The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -20454,6 +21608,8 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -21489,6 +22645,70 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
         `format: int64`, `minimum: 1`, `maximum: 43200`
 
+    - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+      The outcome configured by input events, if any.
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `input: string or array of InputContent`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`
+
+        - `array of InputContent`
+
+          `minItems: 0`, `maxItems: 2000`
+
+          - `InputText object { text, type }`
+
+            Text input recorded in a session item.
+
+            - `text: string`
+
+              The text supplied to the agent.
+
+              `minLength: 0`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input recorded in a session item.
+
+            - `image_url: string`
+
+              The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+              `minLength: 0`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`
+
+      - `remaining_iterations: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
     - `prompt_cache_options: optional object { ttl }  or null`
 
       Default prompt cache lifetime for turns in this session, when configured.
@@ -21501,7 +22721,7 @@ curl "https://api.openai.com/v1/agents/$AGENT_ID" \
 
     - `review: optional "none" or "auto_review"`
 
-      Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+      Review applied to eligible actions in this session. Omission means none.
 
       - `"none"`
 
@@ -29727,7 +30947,7 @@ Content type: `application/json`
 
             Configuration for model reasoning. Omit to keep the current settings; pass `null` to reset to the model's default effort.
 
-            - `effort: optional "none" or "minimal" or "low" or 4 more or null`
+            - `effort: optional "none" or "minimal" or "low" or 5 more or null`
 
               The amount of reasoning effort the model should use. Omission lets the model select it.
 
@@ -29744,6 +30964,8 @@ Content type: `application/json`
               - `"xhigh"`
 
               - `"max"`
+
+              - `"persistent"`
 
             - `summary: optional "concise" or "detailed" or "auto" or null`
 
@@ -30351,7 +31573,7 @@ Content type: `application/json`
 
             The configured reasoning policy.
 
-            - `effort: "none" or "minimal" or "low" or 4 more or null`
+            - `effort: "none" or "minimal" or "low" or 5 more or null`
 
               The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -30368,6 +31590,8 @@ Content type: `application/json`
               - `"xhigh"`
 
               - `"max"`
+
+              - `"persistent"`
 
             - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -31512,7 +32736,7 @@ Lists project-owned automations, optionally filtered by target session.
 
             The configured reasoning policy.
 
-            - `effort: "none" or "minimal" or "low" or 4 more or null`
+            - `effort: "none" or "minimal" or "low" or 5 more or null`
 
               The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -31529,6 +32753,8 @@ Lists project-owned automations, optionally filtered by target session.
               - `"xhigh"`
 
               - `"max"`
+
+              - `"persistent"`
 
             - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -32600,7 +33826,7 @@ Pauses future scheduled delivery without stopping an active session.
 
             The configured reasoning policy.
 
-            - `effort: "none" or "minimal" or "low" or 4 more or null`
+            - `effort: "none" or "minimal" or "low" or 5 more or null`
 
               The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -32617,6 +33843,8 @@ Pauses future scheduled delivery without stopping an active session.
               - `"xhigh"`
 
               - `"max"`
+
+              - `"persistent"`
 
             - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -33659,7 +34887,7 @@ Resumes scheduled delivery; one-time automations without a pending invocation re
 
             The configured reasoning policy.
 
-            - `effort: "none" or "minimal" or "low" or 4 more or null`
+            - `effort: "none" or "minimal" or "low" or 5 more or null`
 
               The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -33676,6 +34904,8 @@ Resumes scheduled delivery; one-time automations without a pending invocation re
               - `"xhigh"`
 
               - `"max"`
+
+              - `"persistent"`
 
             - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -34718,7 +35948,7 @@ Retrieves a project-owned automation.
 
             The configured reasoning policy.
 
-            - `effort: "none" or "minimal" or "low" or 4 more or null`
+            - `effort: "none" or "minimal" or "low" or 5 more or null`
 
               The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -34735,6 +35965,8 @@ Retrieves a project-owned automation.
               - `"xhigh"`
 
               - `"max"`
+
+              - `"persistent"`
 
             - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -36104,7 +37336,7 @@ Content type: `application/json`
 
         Configuration for model reasoning. Omit to keep the current settings; pass `null` to reset to the model's default effort.
 
-        - `effort: optional "none" or "minimal" or "low" or 4 more or null`
+        - `effort: optional "none" or "minimal" or "low" or 5 more or null`
 
           The amount of reasoning effort the model should use. Omission lets the model select it.
 
@@ -36121,6 +37353,8 @@ Content type: `application/json`
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: optional "concise" or "detailed" or "auto" or null`
 
@@ -36694,7 +37928,7 @@ Content type: `application/json`
 
             The configured reasoning policy.
 
-            - `effort: "none" or "minimal" or "low" or 4 more or null`
+            - `effort: "none" or "minimal" or "low" or 5 more or null`
 
               The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -36711,6 +37945,8 @@ Content type: `application/json`
               - `"xhigh"`
 
               - `"max"`
+
+              - `"persistent"`
 
             - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -37744,7 +38980,7 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
 
             The configured reasoning policy.
 
-            - `effort: "none" or "minimal" or "low" or 4 more or null`
+            - `effort: "none" or "minimal" or "low" or 5 more or null`
 
               The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -37761,6 +38997,8 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
               - `"xhigh"`
 
               - `"max"`
+
+              - `"persistent"`
 
             - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -38610,7 +39848,7 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
 
     The configured reasoning policy.
 
-    - `effort: "none" or "minimal" or "low" or 4 more or null`
+    - `effort: "none" or "minimal" or "low" or 5 more or null`
 
       The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -38627,6 +39865,8 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
       - `"xhigh"`
 
       - `"max"`
+
+      - `"persistent"`
 
     - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -39760,7 +41000,7 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
 
             Configuration for model reasoning. Omit to keep the current settings; pass `null` to reset to the model's default effort.
 
-            - `effort: optional "none" or "minimal" or "low" or 4 more or null`
+            - `effort: optional "none" or "minimal" or "low" or 5 more or null`
 
               The amount of reasoning effort the model should use. Omission lets the model select it.
 
@@ -39777,6 +41017,8 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
               - `"xhigh"`
 
               - `"max"`
+
+              - `"persistent"`
 
             - `summary: optional "concise" or "detailed" or "auto" or null`
 
@@ -40302,7 +41544,7 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
 
         The configured reasoning policy.
 
-        - `effort: "none" or "minimal" or "low" or 4 more or null`
+        - `effort: "none" or "minimal" or "low" or 5 more or null`
 
           The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -40319,6 +41561,8 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -41476,7 +42720,7 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
 
         Configuration for model reasoning. Omit to keep the current settings; pass `null` to reset to the model's default effort.
 
-        - `effort: optional "none" or "minimal" or "low" or 4 more or null`
+        - `effort: optional "none" or "minimal" or "low" or 5 more or null`
 
           The amount of reasoning effort the model should use. Omission lets the model select it.
 
@@ -41493,6 +42737,8 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
           - `"xhigh"`
 
           - `"max"`
+
+          - `"persistent"`
 
         - `summary: optional "concise" or "detailed" or "auto" or null`
 
@@ -42058,7 +43304,7 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
 
           The configured reasoning policy.
 
-          - `effort: "none" or "minimal" or "low" or 4 more or null`
+          - `effort: "none" or "minimal" or "low" or 5 more or null`
 
             The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -42075,6 +43321,8 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
             - `"xhigh"`
 
             - `"max"`
+
+            - `"persistent"`
 
           - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -42934,7 +44182,7 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
 
           The configured reasoning policy.
 
-          - `effort: "none" or "minimal" or "low" or 4 more or null`
+          - `effort: "none" or "minimal" or "low" or 5 more or null`
 
             The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -42951,6 +44199,8 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID \
             - `"xhigh"`
 
             - `"max"`
+
+            - `"persistent"`
 
           - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -43910,7 +45160,7 @@ Queues a manual delivery without changing the saved schedule.
 
                   The configured reasoning policy.
 
-                  - `effort: "none" or "minimal" or "low" or 4 more or null`
+                  - `effort: "none" or "minimal" or "low" or 5 more or null`
 
                     The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -43927,6 +45177,8 @@ Queues a manual delivery without changing the saved schedule.
                     - `"xhigh"`
 
                     - `"max"`
+
+                    - `"persistent"`
 
                   - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -45029,7 +46281,7 @@ Lists delivery records for a project-owned automation.
 
                   The configured reasoning policy.
 
-                  - `effort: "none" or "minimal" or "low" or 4 more or null`
+                  - `effort: "none" or "minimal" or "low" or 5 more or null`
 
                     The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -45046,6 +46298,8 @@ Lists delivery records for a project-owned automation.
                     - `"xhigh"`
 
                     - `"max"`
+
+                    - `"persistent"`
 
                   - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -46153,7 +47407,7 @@ Retrieves a delivery record for a project-owned automation.
 
                   The configured reasoning policy.
 
-                  - `effort: "none" or "minimal" or "low" or 4 more or null`
+                  - `effort: "none" or "minimal" or "low" or 5 more or null`
 
                     The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -46170,6 +47424,8 @@ Retrieves a delivery record for a project-owned automation.
                     - `"xhigh"`
 
                     - `"max"`
+
+                    - `"persistent"`
 
                   - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -47233,7 +48489,7 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID/invocations/$IN
 
                   The configured reasoning policy.
 
-                  - `effort: "none" or "minimal" or "low" or 4 more or null`
+                  - `effort: "none" or "minimal" or "low" or 5 more or null`
 
                     The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -47250,6 +48506,8 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID/invocations/$IN
                     - `"xhigh"`
 
                     - `"max"`
+
+                    - `"persistent"`
 
                   - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -48217,7 +49475,7 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID/invocations/$IN
 
                 The configured reasoning policy.
 
-                - `effort: "none" or "minimal" or "low" or 4 more or null`
+                - `effort: "none" or "minimal" or "low" or 5 more or null`
 
                   The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -48234,6 +49492,8 @@ curl https://api.openai.com/v1/agents/automations/$AUTOMATION_ID/invocations/$IN
                   - `"xhigh"`
 
                   - `"max"`
+
+                  - `"persistent"`
 
                 - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -53089,7 +54349,7 @@ List sessions enrolled in a history store.
 
       The agent's reasoning configuration.
 
-      - `effort: "none" or "minimal" or "low" or 4 more or null`
+      - `effort: "none" or "minimal" or "low" or 5 more or null`
 
         The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -53106,6 +54366,8 @@ List sessions enrolled in a history store.
         - `"xhigh"`
 
         - `"max"`
+
+        - `"persistent"`
 
       - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -54141,6 +55403,70 @@ List sessions enrolled in a history store.
 
       `format: int64`, `minimum: 1`, `maximum: 43200`
 
+  - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+    The outcome configured by input events, if any.
+
+    - `id: string`
+
+      `minLength: 0`
+
+    - `input: string or array of InputContent`
+
+      The evaluation criteria, optionally accompanied by reference images.
+
+      - `string`
+
+        `minLength: 0`
+
+      - `array of InputContent`
+
+        `minItems: 0`, `maxItems: 2000`
+
+        - `InputText object { text, type }`
+
+          Text input recorded in a session item.
+
+          - `text: string`
+
+            The text supplied to the agent.
+
+            `minLength: 0`
+
+          - `type: "input_text" (default: "input_text")`
+
+            The type of the object. Always `input_text`.
+
+            - `"input_text"`
+
+        - `InputImage object { image_url, type }`
+
+          Image input recorded in a session item.
+
+          - `image_url: string`
+
+            The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+            `minLength: 0`
+
+          - `type: "input_image" (default: "input_image")`
+
+            The type of the object. Always `input_image`.
+
+            - `"input_image"`
+
+    - `max_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+    - `model: string`
+
+      `minLength: 0`
+
+    - `remaining_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
   - `prompt_cache_options: optional object { ttl }  or null`
 
     Default prompt cache lifetime for turns in this session, when configured.
@@ -54153,7 +55479,7 @@ List sessions enrolled in a history store.
 
   - `review: optional "none" or "auto_review"`
 
-    Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+    Review applied to eligible actions in this session. Omission means none.
 
     - `"none"`
 
@@ -54276,6 +55602,13 @@ curl https://api.openai.com/v1/agents/history_stores/$STORE_ID/sessions \
       "expires_after": {
         "anchor": "last_active_at",
         "minutes": 1
+      },
+      "outcome": {
+        "id": "id",
+        "input": "string",
+        "max_iterations": 0,
+        "model": "model",
+        "remaining_iterations": 0
       },
       "prompt_cache_options": {
         "ttl": "30m"
@@ -55387,7 +56720,7 @@ Content type: `application/json`
 
     Configuration for model reasoning. Omit to keep the current settings; pass `null` to reset to the model's default effort.
 
-    - `effort: optional "none" or "minimal" or "low" or 4 more or null`
+    - `effort: optional "none" or "minimal" or "low" or 5 more or null`
 
       The amount of reasoning effort the model should use. Omission lets the model select it.
 
@@ -55404,6 +56737,8 @@ Content type: `application/json`
       - `"xhigh"`
 
       - `"max"`
+
+      - `"persistent"`
 
     - `summary: optional "concise" or "detailed" or "auto" or null`
 
@@ -55815,6 +57150,316 @@ Content type: `application/json`
 
   `minLength: 0`, `maxLength: 64`
 
+- `events: optional array of AgentSessionInputParam or null`
+
+  Initial events may contain a set_outcome command, a message, or both in that order. Supply a message in either input or events, never both.
+
+  `minItems: 0`, `maxItems: 16384`
+
+  - `AgentSessionInputSetOutcome object { outcome, type }`
+
+    Install an outcome for the current and subsequent turns, replacing any previous outcome.
+
+    - `outcome: object { input, max_iterations, model }`
+
+      An outcome is evaluated after successful root turns until its iteration limit is reached.
+
+      - `input: string or array of InputContentParam`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`, `maxLength: 1048576`
+
+        - `array of InputContentParam`
+
+          `minItems: 0`, `maxItems: 16384`
+
+          - `InputText object { text, type }`
+
+            Text input to the model.
+
+            - `text: string`
+
+              The text sent to the model.
+
+              `minLength: 0`, `maxLength: 1048576`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input to the model.
+
+            - `image_url: string`
+
+              The URL of the image sent to the model.
+
+              `minLength: 0`, `maxLength: 1048576`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        Maximum number of evaluations, from 1 to 10.
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`, `maxLength: 1048576`
+
+    - `type: "agent.session.input.set_outcome" (default: "agent.session.input.set_outcome")`
+
+      The type of the object. Always `agent.session.input.set_outcome`.
+
+      - `"agent.session.input.set_outcome"`
+
+  - `AgentSessionInputClearOutcome object { type }`
+
+    Stop pending evaluations and leave the writer running.
+
+    - `type: "agent.session.input.clear_outcome" (default: "agent.session.input.clear_outcome")`
+
+      The type of the object. Always `agent.session.input.clear_outcome`.
+
+      - `"agent.session.input.clear_outcome"`
+
+  - `AgentSessionInputMcpApprovalRequestResult object { request_id, response, type }`
+
+    Responds to a pending MCP tool-call approval request.
+
+    - `request_id: string`
+
+      The opaque approval ID from the required action.
+
+      `minLength: 0`, `maxLength: 1048576`
+
+    - `response: object { decision, type }`
+
+      The user's decision for a pending MCP tool call.
+
+      - `decision: "approve" or "deny" or "cancel"`
+
+        Cancel dismisses this request without cancelling the session or turn.
+
+        - `"approve"`
+
+        - `"deny"`
+
+        - `"cancel"`
+
+      - `type: "mcp_tool_call" (default: "mcp_tool_call")`
+
+        The type of the object. Always `mcp_tool_call`.
+
+        - `"mcp_tool_call"`
+
+    - `type: "agent.session.input.mcp_approval_request_result" (default: "agent.session.input.mcp_approval_request_result")`
+
+      The type of the object. Always `agent.session.input.mcp_approval_request_result`.
+
+      - `"agent.session.input.mcp_approval_request_result"`
+
+  - `AgentSessionInputComputerUseApprovalRequestResult object { request_id, response, type }`
+
+    Responds to a pending Computer Use approval request.
+
+    - `request_id: string`
+
+      The registered request ID from the required action.
+
+      `minLength: 0`, `maxLength: 1048576`
+
+    - `response: AgentBrowserAuthenticationSubmitParam or AgentBrowserAuthenticationCancelParam or AgentBrowserOriginAccessParam`
+
+      The response for this request type.
+
+      - `AgentBrowserAuthenticationSubmitParam object { action, fields, type, selected_option }`
+
+        - `action: "submit" (default: "submit")`
+
+          - `"submit"`
+
+        - `fields: array of object { field_id, value }`
+
+          Values for up to six active fields in the required action. The submitted field-value mapping and selected option must fit within 120 KiB of JSON.
+
+          `minItems: 0`, `maxItems: 6`
+
+          - `field_id: string`
+
+            The field ID from the required action.
+
+            `minLength: 0`, `maxLength: 1048576`
+
+          - `value: string`
+
+            The value to enter into the registered control.
+
+            `minLength: 0`, `maxLength: 16384`
+
+        - `type: "browser_authentication" (default: "browser_authentication")`
+
+          - `"browser_authentication"`
+
+        - `selected_option: optional string or null`
+
+          The chosen method. Required when the required action contains options.
+
+          `minLength: 0`, `maxLength: 1048576`
+
+      - `AgentBrowserAuthenticationCancelParam object { action, type }`
+
+        - `action: "cancel" (default: "cancel")`
+
+          - `"cancel"`
+
+        - `type: "browser_authentication" (default: "browser_authentication")`
+
+          - `"browser_authentication"`
+
+      - `AgentBrowserOriginAccessParam object { decision, type }`
+
+        - `decision: "approve" or "deny" or "cancel"`
+
+          Whether to allow, deny, or cancel the requested origin access.
+
+          - `"approve"`
+
+            Allow the browser to access this origin.
+
+          - `"deny"`
+
+            Deny access to this origin.
+
+          - `"cancel"`
+
+            Dismiss this request without approving access.
+
+        - `type: "browser_origin_access" (default: "browser_origin_access")`
+
+          - `"browser_origin_access"`
+
+    - `type: "agent.session.input.computer_use_approval_request_result" (default: "agent.session.input.computer_use_approval_request_result")`
+
+      The type of the object. Always `agent.session.input.computer_use_approval_request_result`.
+
+      - `"agent.session.input.computer_use_approval_request_result"`
+
+  - `AgentSessionInputMessage object { input, type }`
+
+    Adds one or more user messages and starts a turn.
+
+    - `input: array of AgentSessionInputMessageParam`
+
+      The user messages to add to the session.
+
+      `minItems: 0`, `maxItems: 16384`
+
+      - `content: array of InputContentParam`
+
+        The content of the message.
+
+        `minItems: 0`, `maxItems: 16384`
+
+        - `InputText object { text, type }`
+
+          Text input to the model.
+
+        - `InputImage object { image_url, type }`
+
+          Image input to the model.
+
+      - `role: "user" (default: "user")`
+
+        The role of the message author. Always `user`.
+
+        - `"user"`
+
+      - `type: optional "message" (default: "message")`
+
+        The type of the input item. Always `message`.
+
+        - `"message"`
+
+    - `type: "agent.session.input.message" (default: "agent.session.input.message")`
+
+      The type of the object. Always `agent.session.input.message`.
+
+      - `"agent.session.input.message"`
+
+  - `AgentSessionInputCancel object { type }`
+
+    Cancels the session's active turn.
+
+    - `type: "agent.session.input.cancel" (default: "agent.session.input.cancel")`
+
+      The type of the object. Always `agent.session.input.cancel`.
+
+      - `"agent.session.input.cancel"`
+
+  - `AgentSessionInputToolResult object { call_id, success, turn_id, 3 more }`
+
+    Submits the result of a function call.
+
+    - `call_id: string`
+
+      The ID of the function call.
+
+      `minLength: 0`, `maxLength: 1048576`
+
+    - `success: boolean`
+
+      Whether the function call succeeded.
+
+    - `turn_id: string`
+
+      The ID of the turn that requested the function call.
+
+      `minLength: 0`, `maxLength: 1048576`
+
+    - `type: "agent.session.input.tool_result" (default: "agent.session.input.tool_result")`
+
+      The type of the object. Always `agent.session.input.tool_result`.
+
+      - `"agent.session.input.tool_result"`
+
+    - `error: optional string or null`
+
+      The error message when the call failed.
+
+      `minLength: 0`, `maxLength: 1048576`
+
+    - `output: optional AgentFunctionCallOutputParam or null`
+
+      The function result when the call succeeded.
+
+      - `string`
+
+        `minLength: 0`, `maxLength: 1048576`
+
+      - `array of InputContentParam`
+
+        `minItems: 0`, `maxItems: 16384`
+
+        - `InputText object { text, type }`
+
+          Text input to the model.
+
+        - `InputImage object { image_url, type }`
+
+          Image input to the model.
+
 - `expires_after: optional AgentSessionExpirationParam or null`
 
   Inactivity timeout. Send null to disable expiration. If session expiration is unavailable, omit this field. Even null is rejected.
@@ -55865,33 +57510,9 @@ Content type: `application/json`
 
             Text input to the model.
 
-            - `text: string`
-
-              The text sent to the model.
-
-              `minLength: 0`, `maxLength: 1048576`
-
-            - `type: "input_text" (default: "input_text")`
-
-              The type of the object. Always `input_text`.
-
-              - `"input_text"`
-
           - `InputImage object { image_url, type }`
 
             Image input to the model.
-
-            - `image_url: string`
-
-              The URL of the image sent to the model.
-
-              `minLength: 0`, `maxLength: 1048576`
-
-            - `type: "input_image" (default: "input_image")`
-
-              The type of the object. Always `input_image`.
-
-              - `"input_image"`
 
       - `role: "user" (default: "user")`
 
@@ -56095,7 +57716,7 @@ Content type: `application/json`
 
 ### Returns
 
-- `AgentSession object { id, agent, created_at, 14 more }`
+- `AgentSession object { id, agent, created_at, 15 more }`
 
   A Managed Agents session.
 
@@ -56151,7 +57772,7 @@ Content type: `application/json`
 
       The agent's reasoning configuration.
 
-      - `effort: "none" or "minimal" or "low" or 4 more or null`
+      - `effort: "none" or "minimal" or "low" or 5 more or null`
 
         The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -56168,6 +57789,8 @@ Content type: `application/json`
         - `"xhigh"`
 
         - `"max"`
+
+        - `"persistent"`
 
       - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -57203,6 +58826,70 @@ Content type: `application/json`
 
       `format: int64`, `minimum: 1`, `maximum: 43200`
 
+  - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+    The outcome configured by input events, if any.
+
+    - `id: string`
+
+      `minLength: 0`
+
+    - `input: string or array of InputContent`
+
+      The evaluation criteria, optionally accompanied by reference images.
+
+      - `string`
+
+        `minLength: 0`
+
+      - `array of InputContent`
+
+        `minItems: 0`, `maxItems: 2000`
+
+        - `InputText object { text, type }`
+
+          Text input recorded in a session item.
+
+          - `text: string`
+
+            The text supplied to the agent.
+
+            `minLength: 0`
+
+          - `type: "input_text" (default: "input_text")`
+
+            The type of the object. Always `input_text`.
+
+            - `"input_text"`
+
+        - `InputImage object { image_url, type }`
+
+          Image input recorded in a session item.
+
+          - `image_url: string`
+
+            The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+            `minLength: 0`
+
+          - `type: "input_image" (default: "input_image")`
+
+            The type of the object. Always `input_image`.
+
+            - `"input_image"`
+
+    - `max_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+    - `model: string`
+
+      `minLength: 0`
+
+    - `remaining_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
   - `prompt_cache_options: optional object { ttl }  or null`
 
     Default prompt cache lifetime for turns in this session, when configured.
@@ -57215,7 +58902,7 @@ Content type: `application/json`
 
   - `review: optional "none" or "auto_review"`
 
-    Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+    Review applied to eligible actions in this session. Omission means none.
 
     - `"none"`
 
@@ -57329,6 +59016,13 @@ curl https://api.openai.com/v1/agents/sessions \
     "anchor": "last_active_at",
     "minutes": 1
   },
+  "outcome": {
+    "id": "id",
+    "input": "string",
+    "max_iterations": 0,
+    "model": "model",
+    "remaining_iterations": 0
+  },
   "prompt_cache_options": {
     "ttl": "30m"
   },
@@ -57408,6 +59102,12 @@ Lists managed agent sessions using ID-based pagination and the requested sort or
 - `agent_id: optional string`
 
   Only return sessions whose root agent has this ID. Omit to return sessions for all agents.
+
+  `minLength: 0`, `maxLength: 1048576`
+
+- `fleet_id: optional string`
+
+  Filter by authenticated fleet membership, including finalizers.
 
   `minLength: 0`, `maxLength: 1048576`
 
@@ -57493,7 +59193,7 @@ Lists managed agent sessions using ID-based pagination and the requested sort or
 
       The agent's reasoning configuration.
 
-      - `effort: "none" or "minimal" or "low" or 4 more or null`
+      - `effort: "none" or "minimal" or "low" or 5 more or null`
 
         The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -57510,6 +59210,8 @@ Lists managed agent sessions using ID-based pagination and the requested sort or
         - `"xhigh"`
 
         - `"max"`
+
+        - `"persistent"`
 
       - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -58545,6 +60247,70 @@ Lists managed agent sessions using ID-based pagination and the requested sort or
 
       `format: int64`, `minimum: 1`, `maximum: 43200`
 
+  - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+    The outcome configured by input events, if any.
+
+    - `id: string`
+
+      `minLength: 0`
+
+    - `input: string or array of InputContent`
+
+      The evaluation criteria, optionally accompanied by reference images.
+
+      - `string`
+
+        `minLength: 0`
+
+      - `array of InputContent`
+
+        `minItems: 0`, `maxItems: 2000`
+
+        - `InputText object { text, type }`
+
+          Text input recorded in a session item.
+
+          - `text: string`
+
+            The text supplied to the agent.
+
+            `minLength: 0`
+
+          - `type: "input_text" (default: "input_text")`
+
+            The type of the object. Always `input_text`.
+
+            - `"input_text"`
+
+        - `InputImage object { image_url, type }`
+
+          Image input recorded in a session item.
+
+          - `image_url: string`
+
+            The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+            `minLength: 0`
+
+          - `type: "input_image" (default: "input_image")`
+
+            The type of the object. Always `input_image`.
+
+            - `"input_image"`
+
+    - `max_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+    - `model: string`
+
+      `minLength: 0`
+
+    - `remaining_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
   - `prompt_cache_options: optional object { ttl }  or null`
 
     Default prompt cache lifetime for turns in this session, when configured.
@@ -58557,7 +60323,7 @@ Lists managed agent sessions using ID-based pagination and the requested sort or
 
   - `review: optional "none" or "auto_review"`
 
-    Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+    Review applied to eligible actions in this session. Omission means none.
 
     - `"none"`
 
@@ -58689,6 +60455,13 @@ curl https://api.openai.com/v1/agents/sessions \
         "anchor": "last_active_at",
         "minutes": 1
       },
+      "outcome": {
+        "id": "id",
+        "input": "string",
+        "max_iterations": 0,
+        "model": "model",
+        "remaining_iterations": 0
+      },
       "prompt_cache_options": {
         "ttl": "30m"
       },
@@ -58718,7 +60491,7 @@ Retrieves the current state of a managed agent session. See [managing sessions](
 
 ### Returns
 
-- `AgentSession object { id, agent, created_at, 14 more }`
+- `AgentSession object { id, agent, created_at, 15 more }`
 
   A Managed Agents session.
 
@@ -58774,7 +60547,7 @@ Retrieves the current state of a managed agent session. See [managing sessions](
 
       The agent's reasoning configuration.
 
-      - `effort: "none" or "minimal" or "low" or 4 more or null`
+      - `effort: "none" or "minimal" or "low" or 5 more or null`
 
         The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -58791,6 +60564,8 @@ Retrieves the current state of a managed agent session. See [managing sessions](
         - `"xhigh"`
 
         - `"max"`
+
+        - `"persistent"`
 
       - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -59826,6 +61601,70 @@ Retrieves the current state of a managed agent session. See [managing sessions](
 
       `format: int64`, `minimum: 1`, `maximum: 43200`
 
+  - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+    The outcome configured by input events, if any.
+
+    - `id: string`
+
+      `minLength: 0`
+
+    - `input: string or array of InputContent`
+
+      The evaluation criteria, optionally accompanied by reference images.
+
+      - `string`
+
+        `minLength: 0`
+
+      - `array of InputContent`
+
+        `minItems: 0`, `maxItems: 2000`
+
+        - `InputText object { text, type }`
+
+          Text input recorded in a session item.
+
+          - `text: string`
+
+            The text supplied to the agent.
+
+            `minLength: 0`
+
+          - `type: "input_text" (default: "input_text")`
+
+            The type of the object. Always `input_text`.
+
+            - `"input_text"`
+
+        - `InputImage object { image_url, type }`
+
+          Image input recorded in a session item.
+
+          - `image_url: string`
+
+            The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+            `minLength: 0`
+
+          - `type: "input_image" (default: "input_image")`
+
+            The type of the object. Always `input_image`.
+
+            - `"input_image"`
+
+    - `max_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+    - `model: string`
+
+      `minLength: 0`
+
+    - `remaining_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
   - `prompt_cache_options: optional object { ttl }  or null`
 
     Default prompt cache lifetime for turns in this session, when configured.
@@ -59838,7 +61677,7 @@ Retrieves the current state of a managed agent session. See [managing sessions](
 
   - `review: optional "none" or "auto_review"`
 
-    Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+    Review applied to eligible actions in this session. Omission means none.
 
     - `"none"`
 
@@ -59946,6 +61785,13 @@ curl https://api.openai.com/v1/agents/sessions/$SESSION_ID \
     "anchor": "last_active_at",
     "minutes": 1
   },
+  "outcome": {
+    "id": "id",
+    "input": "string",
+    "max_iterations": 0,
+    "model": "model",
+    "remaining_iterations": 0
+  },
   "prompt_cache_options": {
     "ttl": "30m"
   },
@@ -59999,7 +61845,7 @@ Content type: `application/json`
 
     Reasoning settings to update. Omit to keep the current effort.
 
-    - `effort: optional "none" or "minimal" or "low" or 4 more or null`
+    - `effort: optional "none" or "minimal" or "low" or 5 more or null`
 
       Omit to keep the current effort. Null selects the model's default effort.
 
@@ -60016,6 +61862,8 @@ Content type: `application/json`
       - `"xhigh"`
 
       - `"max"`
+
+      - `"persistent"`
 
   - `service_tier: optional "auto" or "default" or "flex" or 3 more or null`
 
@@ -60419,7 +62267,7 @@ Content type: `application/json`
 
 ### Returns
 
-- `AgentSession object { id, agent, created_at, 14 more }`
+- `AgentSession object { id, agent, created_at, 15 more }`
 
   A Managed Agents session.
 
@@ -60475,7 +62323,7 @@ Content type: `application/json`
 
       The agent's reasoning configuration.
 
-      - `effort: "none" or "minimal" or "low" or 4 more or null`
+      - `effort: "none" or "minimal" or "low" or 5 more or null`
 
         The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -60492,6 +62340,8 @@ Content type: `application/json`
         - `"xhigh"`
 
         - `"max"`
+
+        - `"persistent"`
 
       - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -61527,6 +63377,70 @@ Content type: `application/json`
 
       `format: int64`, `minimum: 1`, `maximum: 43200`
 
+  - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+    The outcome configured by input events, if any.
+
+    - `id: string`
+
+      `minLength: 0`
+
+    - `input: string or array of InputContent`
+
+      The evaluation criteria, optionally accompanied by reference images.
+
+      - `string`
+
+        `minLength: 0`
+
+      - `array of InputContent`
+
+        `minItems: 0`, `maxItems: 2000`
+
+        - `InputText object { text, type }`
+
+          Text input recorded in a session item.
+
+          - `text: string`
+
+            The text supplied to the agent.
+
+            `minLength: 0`
+
+          - `type: "input_text" (default: "input_text")`
+
+            The type of the object. Always `input_text`.
+
+            - `"input_text"`
+
+        - `InputImage object { image_url, type }`
+
+          Image input recorded in a session item.
+
+          - `image_url: string`
+
+            The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+            `minLength: 0`
+
+          - `type: "input_image" (default: "input_image")`
+
+            The type of the object. Always `input_image`.
+
+            - `"input_image"`
+
+    - `max_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+    - `model: string`
+
+      `minLength: 0`
+
+    - `remaining_iterations: integer`
+
+      `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
   - `prompt_cache_options: optional object { ttl }  or null`
 
     Default prompt cache lifetime for turns in this session, when configured.
@@ -61539,7 +63453,7 @@ Content type: `application/json`
 
   - `review: optional "none" or "auto_review"`
 
-    Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+    Review applied to eligible actions in this session. Omission means none.
 
     - `"none"`
 
@@ -61647,6 +63561,13 @@ curl https://api.openai.com/v1/agents/sessions/$SESSION_ID \
   "expires_after": {
     "anchor": "last_active_at",
     "minutes": 1
+  },
+  "outcome": {
+    "id": "id",
+    "input": "string",
+    "max_iterations": 0,
+    "model": "model",
+    "remaining_iterations": 0
   },
   "prompt_cache_options": {
     "ttl": "30m"
@@ -62114,6 +64035,84 @@ Content type: `application/json`
 
   `minItems: 0`, `maxItems: 16384`
 
+  - `AgentSessionInputSetOutcome object { outcome, type }`
+
+    Install an outcome for the current and subsequent turns, replacing any previous outcome.
+
+    - `outcome: object { input, max_iterations, model }`
+
+      An outcome is evaluated after successful root turns until its iteration limit is reached.
+
+      - `input: string or array of InputContentParam`
+
+        The evaluation criteria, optionally accompanied by reference images.
+
+        - `string`
+
+          `minLength: 0`, `maxLength: 1048576`
+
+        - `array of InputContentParam`
+
+          `minItems: 0`, `maxItems: 16384`
+
+          - `InputText object { text, type }`
+
+            Text input to the model.
+
+            - `text: string`
+
+              The text sent to the model.
+
+              `minLength: 0`, `maxLength: 1048576`
+
+            - `type: "input_text" (default: "input_text")`
+
+              The type of the object. Always `input_text`.
+
+              - `"input_text"`
+
+          - `InputImage object { image_url, type }`
+
+            Image input to the model.
+
+            - `image_url: string`
+
+              The URL of the image sent to the model.
+
+              `minLength: 0`, `maxLength: 1048576`
+
+            - `type: "input_image" (default: "input_image")`
+
+              The type of the object. Always `input_image`.
+
+              - `"input_image"`
+
+      - `max_iterations: integer`
+
+        Maximum number of evaluations, from 1 to 10.
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `model: string`
+
+        `minLength: 0`, `maxLength: 1048576`
+
+    - `type: "agent.session.input.set_outcome" (default: "agent.session.input.set_outcome")`
+
+      The type of the object. Always `agent.session.input.set_outcome`.
+
+      - `"agent.session.input.set_outcome"`
+
+  - `AgentSessionInputClearOutcome object { type }`
+
+    Stop pending evaluations and leave the writer running.
+
+    - `type: "agent.session.input.clear_outcome" (default: "agent.session.input.clear_outcome")`
+
+      The type of the object. Always `agent.session.input.clear_outcome`.
+
+      - `"agent.session.input.clear_outcome"`
+
   - `AgentSessionInputMcpApprovalRequestResult object { request_id, response, type }`
 
     Responds to a pending MCP tool-call approval request.
@@ -62256,33 +64255,9 @@ Content type: `application/json`
 
           Text input to the model.
 
-          - `text: string`
-
-            The text sent to the model.
-
-            `minLength: 0`, `maxLength: 1048576`
-
-          - `type: "input_text" (default: "input_text")`
-
-            The type of the object. Always `input_text`.
-
-            - `"input_text"`
-
         - `InputImage object { image_url, type }`
 
           Image input to the model.
-
-          - `image_url: string`
-
-            The URL of the image sent to the model.
-
-            `minLength: 0`, `maxLength: 1048576`
-
-          - `type: "input_image" (default: "input_image")`
-
-            The type of the object. Always `input_image`.
-
-            - `"input_image"`
 
       - `role: "user" (default: "user")`
 
@@ -62374,12 +64349,12 @@ curl https://api.openai.com/v1/agents/sessions/$SESSION_ID/events \
     -d '{
           "events": [
             {
-              "request_id": "request_id",
-              "response": {
-                "decision": "approve",
-                "type": "mcp_tool_call"
+              "outcome": {
+                "input": "string",
+                "max_iterations": 0,
+                "model": "model"
               },
-              "type": "agent.session.input.mcp_approval_request_result"
+              "type": "agent.session.input.set_outcome"
             }
           ]
         }'
@@ -62407,9 +64382,523 @@ Streams live events for an agent session. See [session events](https://developer
 
 ### Returns
 
-- `AgentSessionEvent = AgentSessionErrorEvent or AgentSessionEnvironmentReadyEvent or AgentSessionEnvironmentSuspendedEvent or 32 more`
+- `AgentSessionEvent = AgentSessionOutcomeSet { event_id, outcome_id, session_id, 2 more }  or AgentSessionOutcomeCleared { event_id, outcome_id, session_id, 2 more }  or AgentSessionOutcomeEvaluationStarted { evaluation, event_id, session_id, 3 more }  or 40 more`
 
   An event emitted by a Managed Agents session.
+
+  - `AgentSessionOutcomeSet object { event_id, outcome_id, session_id, 2 more }`
+
+    The outcome is available for evaluation lookups, even before the first turn.
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `outcome_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.set" (default: "agent.session.outcome.set")`
+
+      The type of the object. Always `agent.session.outcome.set`.
+
+      - `"agent.session.outcome.set"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeCleared object { event_id, outcome_id, session_id, 2 more }`
+
+    The outcome removed by a clear_outcome command.
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `outcome_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.cleared" (default: "agent.session.outcome.cleared")`
+
+      The type of the object. Always `agent.session.outcome.cleared`.
+
+      - `"agent.session.outcome.cleared"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationStarted object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+        - `input_tokens: integer`
+
+          The number of input tokens used by the agent.
+
+          `format: int64`
+
+        - `input_tokens_details: object { cached_tokens }`
+
+          A breakdown of the agent's input token usage.
+
+          - `cached_tokens: integer`
+
+            The number of input tokens retrieved from the prompt cache.
+
+            `format: int64`
+
+        - `output_tokens: integer`
+
+          The number of output tokens generated by the agent.
+
+          `format: int64`
+
+        - `output_tokens_details: object { reasoning_tokens }`
+
+          A breakdown of the agent's output token usage.
+
+          - `reasoning_tokens: integer`
+
+            The number of output tokens used for reasoning.
+
+            `format: int64`
+
+        - `total_tokens: integer`
+
+          The total number of input and output tokens used by the agent.
+
+          `format: int64`
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.started" (default: "agent.session.outcome.evaluation.started")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.started`.
+
+      - `"agent.session.outcome.evaluation.started"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationHeartbeat object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.heartbeat" (default: "agent.session.outcome.evaluation.heartbeat")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.heartbeat`.
+
+      - `"agent.session.outcome.evaluation.heartbeat"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationCompleted object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.completed" (default: "agent.session.outcome.evaluation.completed")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.completed`.
+
+      - `"agent.session.outcome.evaluation.completed"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationFailed object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.failed" (default: "agent.session.outcome.evaluation.failed")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.failed`.
+
+      - `"agent.session.outcome.evaluation.failed"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionOutcomeEvaluationInterrupted object { evaluation, event_id, session_id, 3 more }`
+
+    - `evaluation: object { id, error, feedback, 7 more }`
+
+      - `id: string`
+
+        `minLength: 0`
+
+      - `error: object { code, message }  or null`
+
+        - `code: string`
+
+          `minLength: 0`
+
+        - `message: string`
+
+          `minLength: 0`
+
+      - `feedback: string or null`
+
+        `minLength: 0`
+
+      - `iteration: integer`
+
+        `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+      - `outcome_id: string`
+
+        `minLength: 0`
+
+      - `session_id: string`
+
+        `minLength: 0`
+
+      - `status: "queued" or "in_progress" or "completed" or 2 more`
+
+        - `"queued"`
+
+        - `"in_progress"`
+
+        - `"completed"`
+
+        - `"interrupted"`
+
+        - `"failed"`
+
+      - `turn_id: string`
+
+        `minLength: 0`
+
+      - `usage: TokenUsage or null`
+
+        Tokens used by this evaluation alone, or null when unavailable.
+
+      - `verdict: "pass" or "needs_revision" or null`
+
+        - `"pass"`
+
+        - `"needs_revision"`
+
+    - `event_id: string`
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      `minLength: 0`
+
+    - `turn_id: string`
+
+      `minLength: 0`
+
+    - `type: "agent.session.outcome.evaluation.interrupted" (default: "agent.session.outcome.evaluation.interrupted")`
+
+      The type of the object. Always `agent.session.outcome.evaluation.interrupted`.
+
+      - `"agent.session.outcome.evaluation.interrupted"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
 
   - `AgentSessionErrorEvent object { error, event_id, session_id, 2 more }`
 
@@ -62460,6 +64949,56 @@ Streams live events for an agent session. See [session events](https://developer
       The type of the object. Always `error`.
 
       - `"error"`
+
+    - `obfuscation: optional string`
+
+      Random alphanumeric padding. Present when stream obfuscation is enabled.
+
+      `minLength: 0`
+
+  - `AgentSessionBudgetConsumedPercentageEvent object { event_id, session_id, spend_control, 3 more }`
+
+    Emitted when recorded spend crosses an OpenAI-defined percentage of the session limit. A jump across several thresholds emits only the highest newly crossed threshold.
+
+    - `event_id: string`
+
+      The unique event ID. Retries of this crossing retain the same ID.
+
+      `minLength: 0`
+
+    - `session_id: string`
+
+      The session whose spending crossed the threshold.
+
+      `minLength: 0`
+
+    - `spend_control: object { currency, limit }`
+
+      The limit used for this crossing, unaffected by later budget edits.
+
+      - `currency: "usd" (default: "usd")`
+
+        The currency of the limit, always USD.
+
+        - `"usd"`
+
+      - `limit: integer`
+
+        The positive limit in USD cents at the time of this event.
+
+        `format: int64`, `minimum: 1`, `maximum: 4503599627370495`
+
+    - `threshold_percentage: integer`
+
+      The highest newly crossed integer percentage. Additional values may be enabled.
+
+      `format: int64`, `minimum: 1`, `maximum: 100`
+
+    - `type: "agent.session.budget_consumed_percentage" (default: "agent.session.budget_consumed_percentage")`
+
+      The type of the object. Always `agent.session.budget_consumed_percentage`.
+
+      - `"agent.session.budget_consumed_percentage"`
 
     - `obfuscation: optional string`
 
@@ -62811,7 +65350,7 @@ Streams live events for an agent session. See [session events](https://developer
 
           The agent's reasoning configuration.
 
-          - `effort: "none" or "minimal" or "low" or 4 more or null`
+          - `effort: "none" or "minimal" or "low" or 5 more or null`
 
             The requested reasoning effort, or `null` when the model selects its own default.
 
@@ -62828,6 +65367,8 @@ Streams live events for an agent session. See [session events](https://developer
             - `"xhigh"`
 
             - `"max"`
+
+            - `"persistent"`
 
           - `summary: "concise" or "detailed" or "auto" or null`
 
@@ -63789,44 +66330,6 @@ Streams live events for an agent session. See [session events](https://developer
 
         Best-effort token usage for the session, including its subagents, or null if unknown. Recorded usage may change.
 
-        - `input_tokens: integer`
-
-          The number of input tokens used by the agent.
-
-          `format: int64`
-
-        - `input_tokens_details: object { cached_tokens }`
-
-          A breakdown of the agent's input token usage.
-
-          - `cached_tokens: integer`
-
-            The number of input tokens retrieved from the prompt cache.
-
-            `format: int64`
-
-        - `output_tokens: integer`
-
-          The number of output tokens generated by the agent.
-
-          `format: int64`
-
-        - `output_tokens_details: object { reasoning_tokens }`
-
-          A breakdown of the agent's output token usage.
-
-          - `reasoning_tokens: integer`
-
-            The number of output tokens used for reasoning.
-
-            `format: int64`
-
-        - `total_tokens: integer`
-
-          The total number of input and output tokens used by the agent.
-
-          `format: int64`
-
       - `vault_ids: array of string`
 
         The IDs of vaults made available to the session.
@@ -63863,6 +66366,70 @@ Streams live events for an agent session. See [session events](https://developer
 
           `format: int64`, `minimum: 1`, `maximum: 43200`
 
+      - `outcome: optional object { id, input, max_iterations, 2 more }  or null`
+
+        The outcome configured by input events, if any.
+
+        - `id: string`
+
+          `minLength: 0`
+
+        - `input: string or array of InputContent`
+
+          The evaluation criteria, optionally accompanied by reference images.
+
+          - `string`
+
+            `minLength: 0`
+
+          - `array of InputContent`
+
+            `minItems: 0`, `maxItems: 2000`
+
+            - `InputText object { text, type }`
+
+              Text input recorded in a session item.
+
+              - `text: string`
+
+                The text supplied to the agent.
+
+                `minLength: 0`
+
+              - `type: "input_text" (default: "input_text")`
+
+                The type of the object. Always `input_text`.
+
+                - `"input_text"`
+
+            - `InputImage object { image_url, type }`
+
+              Image input recorded in a session item.
+
+              - `image_url: string`
+
+                The URL of the image supplied to the agent, which may be a base64-encoded data URL.
+
+                `minLength: 0`
+
+              - `type: "input_image" (default: "input_image")`
+
+                The type of the object. Always `input_image`.
+
+                - `"input_image"`
+
+        - `max_iterations: integer`
+
+          `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
+        - `model: string`
+
+          `minLength: 0`
+
+        - `remaining_iterations: integer`
+
+          `format: int64`, `minimum: 0`, `maximum: 4294967295`
+
       - `prompt_cache_options: optional object { ttl }  or null`
 
         Default prompt cache lifetime for turns in this session, when configured.
@@ -63875,7 +66442,7 @@ Streams live events for an agent session. See [session events](https://developer
 
       - `review: optional "none" or "auto_review"`
 
-        Review applied to eligible actions in this session. Omitted when review is none and automatic review is not enabled. Omission means none.
+        Review applied to eligible actions in this session. Omission means none.
 
         - `"none"`
 
@@ -64569,33 +67136,9 @@ Streams live events for an agent session. See [session events](https://developer
 
               Text input recorded in a session item.
 
-              - `text: string`
-
-                The text supplied to the agent.
-
-                `minLength: 0`
-
-              - `type: "input_text" (default: "input_text")`
-
-                The type of the object. Always `input_text`.
-
-                - `"input_text"`
-
             - `InputImage object { image_url, type }`
 
               Image input recorded in a session item.
-
-              - `image_url: string`
-
-                The URL of the image supplied to the agent, which may be a base64-encoded data URL.
-
-                `minLength: 0`
-
-              - `type: "input_image" (default: "input_image")`
-
-                The type of the object. Always `input_image`.
-
-                - `"input_image"`
 
         - `status: AgentFunctionCallStatus`
 
@@ -90442,7 +92985,7 @@ the `background` parameter set to `true` can be cancelled.
     Keys are strings with a maximum length of 64 characters. Values are strings
     with a maximum length of 512 characters.
 
-  - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+  - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
     Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
@@ -90455,7 +92998,7 @@ the `background` parameter set to `true` can be cancelled.
     choose an access_programs.cyber value compatible with the model and your approved access.
     See https://developers.openai.com/api/docs/guides/daybreak.
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -90699,6 +93242,8 @@ the `background` parameter set to `true` can be cancelled.
       - `"gpt-6-rosalind"`
 
       - `"gpt-6.2-astra-law"`
+
+      - `"gpt-6.3-astra-law"`
 
       - `"gpt-6-astra-healthcare"`
 
@@ -95357,7 +97902,7 @@ Learn when and how to compact long-running conversations in the [conversation st
 
 Content type: `application/json`
 
-- `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string or null`
+- `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string or null`
 
   Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
 
@@ -95367,7 +97912,7 @@ Content type: `application/json`
   an access_programs.cyber value compatible with the model and your approved access. See
   https://developers.openai.com/api/docs/guides/daybreak.
 
-  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
     Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI offers a wide range of models with different capabilities, performance characteristics, and price points. Refer to the [model guide](https://developers.openai.com/api/docs/models) to browse and compare available models.
 
@@ -95608,6 +98153,8 @@ Content type: `application/json`
     - `"gpt-6-rosalind"`
 
     - `"gpt-6.2-astra-law"`
+
+    - `"gpt-6.3-astra-law"`
 
     - `"gpt-6-astra-healthcare"`
 
@@ -120090,7 +122637,7 @@ Content type: `application/json`
   Keys are strings with a maximum length of 64 characters. Values are strings
   with a maximum length of 512 characters.
 
-- `model: optional "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+- `model: optional "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
   Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
   offers a wide range of models with different capabilities, performance
@@ -120103,7 +122650,7 @@ Content type: `application/json`
   choose an access_programs.cyber value compatible with the model and your approved access.
   See https://developers.openai.com/api/docs/guides/daybreak.
 
-  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+  - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
     Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
@@ -120347,6 +122894,8 @@ Content type: `application/json`
     - `"gpt-6-rosalind"`
 
     - `"gpt-6.2-astra-law"`
+
+    - `"gpt-6.3-astra-law"`
 
     - `"gpt-6-astra-healthcare"`
 
@@ -127796,7 +130345,7 @@ Content type: `application/json`
     Keys are strings with a maximum length of 64 characters. Values are strings
     with a maximum length of 512 characters.
 
-  - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+  - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
     Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
@@ -127809,7 +130358,7 @@ Content type: `application/json`
     choose an access_programs.cyber value compatible with the model and your approved access.
     See https://developers.openai.com/api/docs/guides/daybreak.
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -128053,6 +130602,8 @@ Content type: `application/json`
       - `"gpt-6-rosalind"`
 
       - `"gpt-6.2-astra-law"`
+
+      - `"gpt-6.3-astra-law"`
 
       - `"gpt-6-astra-healthcare"`
 
@@ -139344,7 +141895,7 @@ Retrieves a model response with the given ID.
     Keys are strings with a maximum length of 64 characters. Values are strings
     with a maximum length of 512 characters.
 
-  - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+  - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
     Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
@@ -139357,7 +141908,7 @@ Retrieves a model response with the given ID.
     choose an access_programs.cyber value compatible with the model and your approved access.
     See https://developers.openai.com/api/docs/guides/daybreak.
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -139601,6 +142152,8 @@ Retrieves a model response with the given ID.
       - `"gpt-6-rosalind"`
 
       - `"gpt-6.2-astra-law"`
+
+      - `"gpt-6.3-astra-law"`
 
       - `"gpt-6-astra-healthcare"`
 
@@ -156371,7 +158924,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
     Keys are strings with a maximum length of 64 characters. Values are strings
     with a maximum length of 512 characters.
 
-  - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+  - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
     Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
     offers a wide range of models with different capabilities, performance
@@ -156384,7 +158937,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
     choose an access_programs.cyber value compatible with the model and your approved access.
     See https://developers.openai.com/api/docs/guides/daybreak.
 
-    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+    - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -156628,6 +159181,8 @@ curl https://api.openai.com/v1/responses/resp_123 \
       - `"gpt-6-rosalind"`
 
       - `"gpt-6.2-astra-law"`
+
+      - `"gpt-6.3-astra-law"`
 
       - `"gpt-6-astra-healthcare"`
 
@@ -167223,7 +169778,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       Keys are strings with a maximum length of 64 characters. Values are strings
       with a maximum length of 512 characters.
 
-    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -167236,7 +169791,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       choose an access_programs.cyber value compatible with the model and your approved access.
       See https://developers.openai.com/api/docs/guides/daybreak.
 
-      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
         Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
         offers a wide range of models with different capabilities, performance
@@ -167480,6 +170035,8 @@ curl https://api.openai.com/v1/responses/resp_123 \
         - `"gpt-6-rosalind"`
 
         - `"gpt-6.2-astra-law"`
+
+        - `"gpt-6.3-astra-law"`
 
         - `"gpt-6-astra-healthcare"`
 
@@ -180187,7 +182744,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       Keys are strings with a maximum length of 64 characters. Values are strings
       with a maximum length of 512 characters.
 
-    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -180200,7 +182757,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       choose an access_programs.cyber value compatible with the model and your approved access.
       See https://developers.openai.com/api/docs/guides/daybreak.
 
-      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
         Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
         offers a wide range of models with different capabilities, performance
@@ -180444,6 +183001,8 @@ curl https://api.openai.com/v1/responses/resp_123 \
         - `"gpt-6-rosalind"`
 
         - `"gpt-6.2-astra-law"`
+
+        - `"gpt-6.3-astra-law"`
 
         - `"gpt-6-astra-healthcare"`
 
@@ -190937,7 +193496,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       Keys are strings with a maximum length of 64 characters. Values are strings
       with a maximum length of 512 characters.
 
-    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -190950,7 +193509,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       choose an access_programs.cyber value compatible with the model and your approved access.
       See https://developers.openai.com/api/docs/guides/daybreak.
 
-      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
         Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
         offers a wide range of models with different capabilities, performance
@@ -191194,6 +193753,8 @@ curl https://api.openai.com/v1/responses/resp_123 \
         - `"gpt-6-rosalind"`
 
         - `"gpt-6.2-astra-law"`
+
+        - `"gpt-6.3-astra-law"`
 
         - `"gpt-6-astra-healthcare"`
 
@@ -201978,7 +204539,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       Keys are strings with a maximum length of 64 characters. Values are strings
       with a maximum length of 512 characters.
 
-    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -201991,7 +204552,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       choose an access_programs.cyber value compatible with the model and your approved access.
       See https://developers.openai.com/api/docs/guides/daybreak.
 
-      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
         Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
         offers a wide range of models with different capabilities, performance
@@ -202235,6 +204796,8 @@ curl https://api.openai.com/v1/responses/resp_123 \
         - `"gpt-6-rosalind"`
 
         - `"gpt-6.2-astra-law"`
+
+        - `"gpt-6.3-astra-law"`
 
         - `"gpt-6-astra-healthcare"`
 
@@ -212541,7 +215104,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       Keys are strings with a maximum length of 64 characters. Values are strings
       with a maximum length of 512 characters.
 
-    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -212554,7 +215117,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       choose an access_programs.cyber value compatible with the model and your approved access.
       See https://developers.openai.com/api/docs/guides/daybreak.
 
-      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
         Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
         offers a wide range of models with different capabilities, performance
@@ -212798,6 +215361,8 @@ curl https://api.openai.com/v1/responses/resp_123 \
         - `"gpt-6-rosalind"`
 
         - `"gpt-6.2-astra-law"`
+
+        - `"gpt-6.3-astra-law"`
 
         - `"gpt-6-astra-healthcare"`
 
@@ -261305,7 +263870,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       Keys are strings with a maximum length of 64 characters. Values are strings
       with a maximum length of 512 characters.
 
-    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+    - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -261318,7 +263883,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       choose an access_programs.cyber value compatible with the model and your approved access.
       See https://developers.openai.com/api/docs/guides/daybreak.
 
-      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
         Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
         offers a wide range of models with different capabilities, performance
@@ -261562,6 +264127,8 @@ curl https://api.openai.com/v1/responses/resp_123 \
         - `"gpt-6-rosalind"`
 
         - `"gpt-6.2-astra-law"`
+
+        - `"gpt-6.3-astra-law"`
 
         - `"gpt-6-astra-healthcare"`
 
@@ -274476,7 +277043,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
         Keys are strings with a maximum length of 64 characters. Values are strings
         with a maximum length of 512 characters.
 
-      - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+      - `model: "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
         Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
         offers a wide range of models with different capabilities, performance
@@ -274489,7 +277056,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
         choose an access_programs.cyber value compatible with the model and your approved access.
         See https://developers.openai.com/api/docs/guides/daybreak.
 
-        - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+        - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
           Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
           offers a wide range of models with different capabilities, performance
@@ -274733,6 +277300,8 @@ curl https://api.openai.com/v1/responses/resp_123 \
           - `"gpt-6-rosalind"`
 
           - `"gpt-6.2-astra-law"`
+
+          - `"gpt-6.3-astra-law"`
 
           - `"gpt-6-astra-healthcare"`
 
@@ -298522,7 +301091,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       Keys are strings with a maximum length of 64 characters. Values are strings
       with a maximum length of 512 characters.
 
-    - `model: optional "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more or string`
+    - `model: optional "gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more or string`
 
       Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
       offers a wide range of models with different capabilities, performance
@@ -298535,7 +301104,7 @@ curl https://api.openai.com/v1/responses/resp_123 \
       choose an access_programs.cyber value compatible with the model and your approved access.
       See https://developers.openai.com/api/docs/guides/daybreak.
 
-      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 120 more`
+      - `"gpt-6-astra" or "gpt-6.2-astra" or "gpt-6.3-astra" or 121 more`
 
         Model ID used to generate the response, like `gpt-6.3-astra`. OpenAI
         offers a wide range of models with different capabilities, performance
@@ -298779,6 +301348,8 @@ curl https://api.openai.com/v1/responses/resp_123 \
         - `"gpt-6-rosalind"`
 
         - `"gpt-6.2-astra-law"`
+
+        - `"gpt-6.3-astra-law"`
 
         - `"gpt-6-astra-healthcare"`
 

@@ -2,7 +2,7 @@
 
 Markdown mirror of [OpenAI's documentation](https://developers.openai.com/api/reference/overview).
 
-Contains **571 pages**, discovered from the [page index](https://developers.openai.com/api/reference/index.md) and [supplementary index](https://developers.openai.com/api/reference/llms.txt).
+Contains **581 pages**, discovered from the [page index](https://developers.openai.com/api/reference/index.md) and [supplementary index](https://developers.openai.com/api/reference/llms.txt).
 
 Links to mirrored pages point to local files; external links and images remain online. Code examples and OpenAPI blocks are preserved.
 
@@ -16,6 +16,8 @@ Generated files are replaced by the next successful sync. Original content belon
 - [Admin API Keys](api-reference/admin/organization/admin_api_keys/index.md)
 - [List all organization and project API keys.](api-reference/admin/organization/admin_api_keys/list.md)
 - [Retrieve admin API key](api-reference/admin/organization/admin_api_keys/retrieve.md)
+- [API Key Expiry Policy](api-reference/admin/organization/api_key_expiry_policy/index.md)
+- [Retrieve organization API key expiry policy](api-reference/admin/organization/api_key_expiry_policy/retrieve.md)
 - [API Key Settings](api-reference/admin/organization/api_key_settings/index.md)
 - [Retrieve organization API key settings](api-reference/admin/organization/api_key_settings/retrieve.md)
 - [Update organization API key settings](api-reference/admin/organization/api_key_settings/update.md)
@@ -44,8 +46,6 @@ Generated files are replaced by the next successful sync. Original content belon
 - [List external storage configurations](api-reference/admin/organization/external_storage/list.md)
 - [Get an external storage configuration](api-reference/admin/organization/external_storage/retrieve.md)
 - [Validate an external storage configuration](api-reference/admin/organization/external_storage/validate.md)
-- [Get api key settings](api-reference/admin/organization/get_api_key_settings.md)
-- [Get service tier settings](api-reference/admin/organization/get_service_tier_settings.md)
 - [Create group](api-reference/admin/organization/groups/create.md)
 - [Delete group](api-reference/admin/organization/groups/delete.md)
 - [Groups](api-reference/admin/organization/groups/index.md)
@@ -77,6 +77,8 @@ Generated files are replaced by the next successful sync. Original content belon
 - [Invites](api-reference/admin/organization/invites/index.md)
 - [List invites](api-reference/admin/organization/invites/list.md)
 - [Retrieve invite](api-reference/admin/organization/invites/retrieve.md)
+- [API Key Expiry Policy](api-reference/admin/organization/projects/api_key_expiry_policy/index.md)
+- [Retrieve project API key expiry policy](api-reference/admin/organization/projects/api_key_expiry_policy/retrieve.md)
 - [Delete project API key](api-reference/admin/organization/projects/api_keys/delete.md)
 - [API Keys](api-reference/admin/organization/projects/api_keys/index.md)
 - [List project API keys](api-reference/admin/organization/projects/api_keys/list.md)
@@ -189,8 +191,6 @@ Generated files are replaced by the next successful sync. Original content belon
 - [Get organization text watermarking settings](api-reference/admin/organization/text_watermarking/retrieve.md)
 - [Update organization text watermarking settings](api-reference/admin/organization/text_watermarking/update.md)
 - [Update organization](api-reference/admin/organization/update.md)
-- [Update api key settings](api-reference/admin/organization/update_api_key_settings.md)
-- [Update service tier settings](api-reference/admin/organization/update_service_tier_settings.md)
 - [Audio speeches](api-reference/admin/organization/usage/audio_speeches.md)
 - [Audio transcriptions](api-reference/admin/organization/usage/audio_transcriptions.md)
 - [Code interpreter sessions](api-reference/admin/organization/usage/code_interpreter_sessions.md)
@@ -214,6 +214,16 @@ Generated files are replaced by the next successful sync. Original content belon
 - [List user organization role assignments](api-reference/admin/organization/users/roles/list.md)
 - [Retrieve user organization role](api-reference/admin/organization/users/roles/retrieve.md)
 - [Modify user](api-reference/admin/organization/users/update.md)
+- [Create Organization Webhook Endpoint](api-reference/admin/organization/webhooks/create.md)
+- [Delete Organization Webhook Endpoint](api-reference/admin/organization/webhooks/delete.md)
+- [Event Types](api-reference/admin/organization/webhooks/event_types/index.md)
+- [List Organization Webhook Event Types](api-reference/admin/organization/webhooks/event_types/list.md)
+- [Webhooks](api-reference/admin/organization/webhooks/index.md)
+- [List Organization Webhook Endpoints](api-reference/admin/organization/webhooks/list.md)
+- [Retrieve Organization Webhook Endpoint](api-reference/admin/organization/webhooks/retrieve.md)
+- [Rotate Organization Webhook Endpoint Signing Secret](api-reference/admin/organization/webhooks/rotate_secret.md)
+- [Test Organization Webhook Endpoint](api-reference/admin/organization/webhooks/test.md)
+- [Update Organization Webhook Endpoint](api-reference/admin/organization/webhooks/update.md)
 - [Create Platform workload identity provider](api-reference/admin/organization/workload_identity_providers/create.md)
 - [Delete Platform workload identity provider](api-reference/admin/organization/workload_identity_providers/delete.md)
 - [Create Platform workload identity federation rule](api-reference/admin/organization/workload_identity_providers/federation_rules/create.md)

@@ -1,5 +1,7 @@
 # Sessions
 
+[Create session](../create.md) `post /live/sessions`
+
 ## Accept call
 
 **post** `/live/sessions/{session_id}/accept`
