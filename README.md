@@ -2,7 +2,7 @@
 
 Markdown mirror of [OpenAI's documentation](https://developers.openai.com/api/reference/overview).
 
-Contains **581 pages**, discovered from the [page index](https://developers.openai.com/api/reference/index.md) and [supplementary index](https://developers.openai.com/api/reference/llms.txt).
+Contains **584 pages**, discovered from the [page index](https://developers.openai.com/api/reference/index.md) and [supplementary index](https://developers.openai.com/api/reference/llms.txt).
 
 Links to mirrored pages point to local files; external links and images remain online. Code examples and OpenAPI blocks are preserved.
 
@@ -322,6 +322,9 @@ Generated files are replaced by the next successful sync. Original content belon
 - [Items](api-reference/beta/agents/sessions/items/index.md)
 - [List agent session items](api-reference/beta/agents/sessions/items/list.md)
 - [List agent sessions](api-reference/beta/agents/sessions/list.md)
+- [Outcome Evaluations](api-reference/beta/agents/sessions/outcome_evaluations/index.md)
+- [List evaluations](api-reference/beta/agents/sessions/outcome_evaluations/list.md)
+- [Get an evaluation](api-reference/beta/agents/sessions/outcome_evaluations/retrieve.md)
 - [Retrieve an agent session](api-reference/beta/agents/sessions/retrieve.md)
 - [Subagents](api-reference/beta/agents/sessions/subagents/index.md)
 - [Items](api-reference/beta/agents/sessions/subagents/items/index.md)
