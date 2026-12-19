@@ -9,7 +9,7 @@ authentication, errors, rate limits, and request IDs.
 ## Start here
 
 1. Choose the API surface for your application:
-   - [Responses](responses/overview.md) for direct model requests, tool use, audio, image, and text inputs, and stateful interactions.
+   - [Responses](responses/create.md) for direct model requests, tool use, audio, image, and text inputs, and stateful interactions.
    - [Realtime API](https://developers.openai.com/api/docs/guides/realtime) for low-latency voice or audio sessions over WebRTC, WebSocket, or SIP. Use the [client events](realtime/client-events.md) and [server events](realtime/server-events.md) references while building sessions.
    - [Administration](administration/overview.md) for organization workflows such as users, invites, projects, API keys, and audit logs.
 2. Create credentials. Use a standard [API key](https://platform.openai.com/settings/organization/api-keys) for application requests, an [Admin API key](https://platform.openai.com/settings/organization/admin-keys) for Administration endpoints, or [workload identity federation](https://developers.openai.com/api/docs/guides/workload-identity-federation) for short-lived access tokens.
